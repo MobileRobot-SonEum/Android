@@ -51,6 +51,11 @@
             android:name=".play.MemoryGameActivity"
             android:screenOrientation="landscape"
             android:exported="false" />
+        <!-- 배식 (메인화면의 "배식"): 인원 설정 → temi가 아이에게 다가가 간식 전달 → 고마워! → 다음 아이 -->
+        <activity
+            android:name=".meal.MealServingActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
         <!-- 에이전트 서버 연결 테스트 (교사용: 메인화면 오른쪽 위 상태 글자를 길게 누름) -->
         <activity
             android:name=".server.ConnectionTestActivity"

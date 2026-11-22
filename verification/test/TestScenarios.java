@@ -30,6 +30,7 @@ public final class TestScenarios {
         void arrive(String l){for(Listener li:new ArrayList<>(listeners))li.onGoToStatus(l,MoveStatus.COMPLETE,"");}
         void abort(){for(Listener li:new ArrayList<>(listeners))li.onGoToStatus(lastMove,MoveStatus.ABORT,"");}
         public void turnBy(int degrees){} public void tiltHead(int degrees){} public void stopMovement(){stops++;}
+        public void approachPerson(){} public void stopApproach(){}
         public List<String> getLocations(){return locations;}
         public void requestDetectionPermission(){detector=true; for(Listener l:listeners)l.onDetectionConfigurationChanged(true,detectionStatus());}
         public boolean isDetectionConfigured(){return detector;}

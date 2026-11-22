@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 아이용 "고마워!" 버튼: 큰 둥근 노란색 + 누를 때 물결 (비활성은 화면 코드에서 흐리게) -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33000000">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFD54F" />
+            <corners android:radius="48dp" />
+        </shape>
+    </item>
+</ripple>

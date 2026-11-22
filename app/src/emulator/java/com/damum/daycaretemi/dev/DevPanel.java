@@ -58,6 +58,11 @@ public final class DevPanel implements DefaultLifecycleObserver {
         }
 
         @Override
+        public void onApproachStatus(RobotController.ApproachStatus status) {
+            DevLog.add("Robot", "onApproachStatus(" + status + ")");
+        }
+
+        @Override
         public void onSpeechStatus(String text, RobotController.SpeechStatus status) {
             DevLog.add("Robot", "onSpeechStatus(" + status + ")");
         }
@@ -95,8 +100,18 @@ public final class DevPanel implements DefaultLifecycleObserver {
         });
         click(root, R.id.dev_btn_goto, () -> robot.goTo("식탁"));
         click(root, R.id.dev_btn_turn, () -> robot.turnBy(90));
+        click(root, R.id.dev_btn_approach_lost, () -> {
+            if (robot instanceof FakeRobotController) ((FakeRobotController) robot).simulateApproachLost();
+        });
         click(root, R.id.dev_btn_stop, robot::stopMovement);
         click(root, R.id.dev_btn_clear, () -> logText.setText(""));
+        // 로그 영역이 화면 아래쪽 버튼(완료·고마워 등)을 가릴 때 접는다
+        Button logToggle = root.findViewById(R.id.dev_btn_log_toggle);
+        logToggle.setOnClickListener(v -> {
+            boolean show = logScroll.getVisibility() != View.VISIBLE;
+            logScroll.setVisibility(show ? View.VISIBLE : View.GONE);
+            logToggle.setText(show ? "로그 접기" : "로그 펼치기");
+        });
     }
 
     public static void attach(AppCompatActivity activity, ViewGroup container) {

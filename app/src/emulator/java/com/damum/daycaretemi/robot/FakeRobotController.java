@@ -23,6 +23,9 @@ public final class FakeRobotController extends BaseRobotController {
     private static final long READY_DELAY_MS = 500;
     private static final long GOTO_DURATION_MS = 2000;
     private static final long TURN_DURATION_MS = 1000;
+    /** approachPerson: 찾는 중 → 다가가는 중 → 도착 */
+    private static final long APPROACH_SEARCH_MS = 700;
+    private static final long APPROACH_ARRIVE_MS = 2500;
 
     /** 응급 시나리오 기준 가짜 저장 위치 */
     private static final List<String> LOCATIONS = Collections.unmodifiableList(
@@ -33,6 +36,18 @@ public final class FakeRobotController extends BaseRobotController {
     private long speechEndsAt;
     private boolean detectionConfigured = true;
     private final List<Runnable> pendingSpeeches = new ArrayList<>();
+    private boolean approaching;
+    private final Runnable approachFound = () -> {
+        if (!approaching) return;
+        log("approach: 사람 찾음 → 다가가는 중");
+        notifyApproach(ApproachStatus.APPROACHING);
+    };
+    private final Runnable approachArrived = () -> {
+        if (!approaching) return;
+        approaching = false;
+        log("approach: 도착 (0.9m)");
+        notifyApproach(ApproachStatus.ARRIVED);
+    };
 
     private static void log(String msg) {
         DevLog.add(TAG, msg);
@@ -140,7 +155,42 @@ public final class FakeRobotController extends BaseRobotController {
         main.post(() -> {
             log("stopMovement()");
             cancelPendingMove("정지");
+            cancelApproach();
         });
+    }
+
+    @Override
+    public void approachPerson() {
+        log("approachPerson() → " + APPROACH_SEARCH_MS + "ms 뒤 찾음, " + APPROACH_ARRIVE_MS + "ms 뒤 도착");
+        cancelApproach();
+        approaching = true;
+        notifyApproach(ApproachStatus.SEARCHING);
+        main.postDelayed(approachFound, APPROACH_SEARCH_MS);
+        main.postDelayed(approachArrived, APPROACH_ARRIVE_MS);
+    }
+
+    @Override
+    public void stopApproach() {
+        if (!approaching) return;
+        log("stopApproach()");
+        cancelApproach();
+    }
+
+    /** 개발 패널용: 다가가는 중에 사람을 놓침 */
+    public void simulateApproachLost() {
+        if (!approaching) {
+            log("approach 놓침 시뮬레이션: 다가가는 중이 아님");
+            return;
+        }
+        cancelApproach();
+        log("approach: 사람을 놓침 (시뮬레이션)");
+        notifyApproach(ApproachStatus.LOST);
+    }
+
+    private void cancelApproach() {
+        approaching = false;
+        main.removeCallbacks(approachFound);
+        main.removeCallbacks(approachArrived);
     }
 
     @Override

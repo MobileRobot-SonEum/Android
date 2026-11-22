@@ -11,6 +11,12 @@
         android:orientation="vertical"
         android:padding="6dp">
 
+        <!-- 맨 위에 둠: 아래쪽 로그 영역에 가려지지 않게 -->
+        <Button
+            android:id="@+id/dev_btn_log_toggle"
+            style="@style/DevButton"
+            android:text="로그 접기" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -62,6 +68,11 @@
             android:id="@+id/dev_btn_turn"
             style="@style/DevButton"
             android:text="회전 90°" />
+
+        <Button
+            android:id="@+id/dev_btn_approach_lost"
+            style="@style/DevButton"
+            android:text="다가가기 놓침" />
 
         <Button
             android:id="@+id/dev_btn_stop"

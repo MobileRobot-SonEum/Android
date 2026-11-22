@@ -28,6 +28,7 @@
 - **새 temi 기능이 필요하면:** ① `RobotController`(인터페이스)에 메서드·이벤트 추가 → ② `TemiRobotController`(SDK 구현)와 ③ `FakeRobotController`(흉내 구현) **둘 다** 채운다 → ④ `assembleTemiDebug`와 `assembleEmulatorDebug` 둘 다 빌드되는지 확인한다.
 - `RobotController`는 `DaycareApp`이 앱 전체에 하나만 만든다. Activity에서는 `DaycareApp.robot(this)`로 받아서 **onStart에서 `addListener`, onStop에서 `removeListener`만** 한다. `start()`는 Activity에서 부르지 않는다.
 - 화면 흐름: 시작화면(`StartActivity`) → 메인화면(`MainActivity`) → 기능 화면. 하위 화면에는 상단 "← 뒤로" 버튼을 둔다(temi에는 Android 뒤로 버튼이 안 보임). 공통 색·스타일은 `res/values/colors.xml`, `themes.xml`(`TopBackButton`), 메뉴 카드는 `ui/MenuGrid`. 아이콘 이모지는 Android 6에서 보이는 Unicode 6.0까지만.
+- 배식 흐름: 선생님이 인원(1~30) 설정 → 완료 → `approachPerson()` → 도착 → 아이가 "고마워!" → 150° 돌아선 뒤 다음 아이 찾기 → 인원수만큼 받으면 끝. 아이를 구분하지 못하므로 받은 아이는 자리에 앉아 있어야 함. 놓치면 2번 다시 찾고, 그래도 못 찾거나 45초 안에 못 가면 멈추고 선생님 "다시 찾기". 멈춤 버튼·응급 이벤트·화면 이탈 시 정지. 서버의 `start_delivery` 명령과는 아직 연결 안 함(not_implemented 그대로).
 - 응급 대응은 메인화면 버튼이 아니라 `EmergencyMonitor`에서 항상 켜져 있다. 감지 이벤트는 어느 화면에서든 `SafetyEventBus`로 보낸다.
 - 서버 명령 채널 `ControlChannel`도 `DaycareApp`이 하나만 만들고 앱 시작 시 접속한다. Activity에서는 `DaycareApp.channel(this)`로 받아 onStart/onStop에서 `addListener`/`removeListener`만 한다.
 - **아이 발화 원문은 로그(Logcat 포함)·파일에 남기지 않는다** (디버그 빌드도 글자 수·alert_level 같은 메타데이터만). 서버 명령의 speak 문장도 로그에 남기지 않는다.
@@ -77,10 +78,12 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
       java/com/damum/daycaretemi/
         DaycareApp.java            Application. RobotController·ControlChannel 1개씩 생성·start() → DaycareApp.robot(ctx), channel(ctx)
         StartActivity.java         시작화면(런처): 앱 이름 + "시작" → 메인화면. temi 연결 시 "안녕하세요"
-        MainActivity.java          메인화면: 기능 카드(게임 / 간식 & 식사 / 학부모 영상통화). 기능 추가 = features()에 한 줄
+        MainActivity.java          메인화면: 기능 카드(게임 / 배식 / 학부모 영상통화). 기능 추가 = features()에 한 줄
                                    오른쪽 위 상태(temi·서버)를 길게 누르면 서버 연결 테스트 화면(교사용)
         GameMenuActivity.java      게임 화면: 숨바꼭질 / 기억·이야기 놀이. 게임 추가 = games()에 한 줄
         ui/MenuItem.java, ui/MenuGrid.java   메뉴 카드·격자 공통 (target이 null이면 "준비 중")
+        meal/MealServingActivity.java  배식 화면: 선생님(간식 담기·인원 설정·완료) → 아이("고마워!") → 끝
+        meal/ServingSession.java       배식 상태 머신 (Android 없음 → verification/에서 테스트)
         safety/EmergencyMonitor.java   응급 이벤트를 앱 전체에서 항상 받는 곳 (DaycareApp이 start). 대응 규칙은 기능 5 담당이 채움
         play/MemoryGameActivity.java   기억·이야기 놀이 화면 (5문제, 오프라인, 로봇 이동 없음, temi 연결 시 음성 안내)
         play/MemoryGame.java, OfflineMemoryPlanner.java, PlaySupportCoach.java   게임 규칙 (Android 없음 → verification/에서 테스트)
@@ -111,7 +114,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
       java/.../dev/DevLog.java
       res/layout/dev_panel.xml, res/values/dev_styles.xml
   docs/HIDE_AND_SEEK_GUIDE.md    숨바꼭질 사용·안전 가이드 (전진), docs/HIDE_AND_SEEK_NOTES.md 변경 기록
-  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이. `bash verification/run.sh` (JBR의 javac 필요)
+  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이, 배식. `bash verification/run.sh` (JBR의 javac 필요)
   gradle/libs.versions.toml      모든 의존성 버전 (단일 출처)
   gradle/gradle-daemon-jvm.properties   Gradle JDK 25 툴체인
   CLAUDE.md
@@ -124,14 +127,14 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
 | 용도 | temi 실기기 | 에뮬레이터·폰에서 UI 개발 (temi 없이) |
 | temi SDK | 포함 (`temiImplementation`) | **없음** |
 | RobotController | `TemiRobotController` | `FakeRobotController` |
-| 개발 패널 | 없음 | 있음 (응급 이벤트 4개, 사람 감지, 이동/회전/정지, 로그) |
+| 개발 패널 | 없음 | 있음 (로그 접기, 응급 이벤트 4개, 사람 감지, 이동/회전, 다가가기 놓침, 정지, 로그) |
 | APK | `app/build/outputs/apk/temi/debug/app-temi-debug.apk` | `app/build/outputs/apk/emulator/debug/app-emulator-debug.apk` |
 
 - emulator 빌드에 temi SDK를 넣지 않는 이유: SDK는 앱 시작 시 `TemiSdkContentProvider`로 temi 런처에 붙는데, 실패하면(`bindService=false`) `Process.killProcess`로 **앱을 강제 종료**한다 → temi가 아닌 기기에서는 흰 화면 재시작 반복.
 - Android Studio: **Build Variants** 창에서 `temiDebug` / `emulatorDebug` 선택 후 Run.
 - 에뮬레이터 AVD는 **32비트 ARM 번역을 지원하는 이미지**여야 설치됨 (예: API 30 Google APIs x86_64 — abilist에 `armeabi-v7a` 있음. API 37 이미지는 없음).
 
-FakeRobotController 동작: 0.5초 뒤 연결됨 / goTo 2초 뒤 COMPLETE(없는 위치는 ABORT) / turnBy 1초 뒤 COMPLETE / speak 글자 수×150ms(최소 0.8s) 뒤 COMPLETED / 이동 중 stopMovement → ABORT / 위치 목록 `["home base", "블록 코너", "식탁", "교사 책상", "놀이방"]`.
+FakeRobotController 동작: 0.5초 뒤 연결됨 / goTo 2초 뒤 COMPLETE(없는 위치는 ABORT) / turnBy 1초 뒤 COMPLETE / approachPerson 0.7초 뒤 APPROACHING, 2.5초 뒤 ARRIVED(개발 패널 "다가가기 놓침" → LOST) / speak 글자 수×150ms(최소 0.8s) 뒤 COMPLETED / 이동 중 stopMovement → ABORT / 위치 목록 `["home base", "블록 코너", "식탁", "교사 책상", "놀이방"]`.
 
 ## 빌드·설치
 ```bash
@@ -159,6 +162,7 @@ adb logcat -s DaycareTemi TemiRobot     # "onRobotReady: true", "onReadyChanged:
 - 사람 감지: `OnDetectionStateChangedListener` (IDLE=0, LOST=1, DETECTED=2) → `onPersonDetected(true/false)` (IDLE도 false). **`setDetectionModeOn(true, 1.5f)`를 켜야** 이벤트가 오고, 이건 **SDK SETTINGS 권한**이 있어야 함. TemiRobotController는 연결 시 권한이 있으면 켜고, 없으면 `requestDetectionPermission()`(교사 버튼)으로 temi 권한 창을 띄움 → `onDetectionConfigurationChanged`. **temi 실기기 확인(2026-11-17): temi 설정 → 홈 화면 → 기본 화면을 이 앱으로 지정해야 감지 이벤트가 옴** (안 하면 `setDetectionModeOn`이 에러 없이 무시되고 `isDetectionModeOn()=false`). 설정에 "Kiosk" 메뉴는 없음. 진단: `adb logcat -s TemiRobot`의 `diag:` 줄.
 - 주행 설정: `setGoToSpeed(SpeedLevel)`, `setNavigationSafety(SafetyLevel)` (SLOW/MEDIUM/HIGH/DEFAULT, SETTINGS 권한 필요, temi 시스템 설정에 남음). `RobotController.setCautiousNavigation(true/false)`로 감쌌음 — 켜기 전 값을 기억했다가 false 때 되돌림. `goTo()` 자체는 속도를 바꾸지 않음. 실기기에서 켜기/복원 동작 확인.
 - TTS 취소: `cancelAllTtsRequests()` → `cancelSpeech()`.
+- 사람에게 다가가기(배식): `beWithMe()`(따라가기 모드, 상태 search/start/calculating/track/obstacle detected/abort) + `OnDetectionDataChangedListener`(DetectionData: distance·angle·isDetected). `RobotController.approachPerson()`으로 감쌈 — 감지 거리 0.9m 이하 1초 유지 시 `stopMovement()` + ARRIVED, abort → LOST. **temi 실기기 미확인**: DetectionData는 감지 모드(SETTINGS 권한)가 켜져 있어야 올 것으로 보이고, 안 오면 도착 판정 없이 계속 따라감(아이가 "고마워!"를 누르면 멈춤). 따라가기 속도가 `setGoToSpeed`의 영향을 받는지도 미확인.
 - 음성 인식(ASR): `addAsrListener(AsrListener.onAsrResult(String))`, `addWakeupWordListener(onWakeupWord(String, int))`, `addNlpListener`, `askQuestion(String)`, `wakeup()`, `finishConversation()`, `toggleWakeup(boolean)`, `addOnConversationStatusChangedListener`. → "테미, 괜찮아" 해제에 사용 예정 (RobotController 추가는 다음 단계).
 - 기타 참고: `addOnUserInteractionChangedListener(boolean)`, `addOnDetectionDataChangedListener(DetectionData)`, `showAlertNotification`, `setKioskModeOn` 등.
 

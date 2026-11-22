@@ -50,6 +50,15 @@ public interface RobotController {
     /** 이동·회전 정지 */
     void stopMovement();
 
+    /**
+     * 카메라로 가장 가까운 사람을 찾아 다가간다(temi 따라가기 모드). 가까워지면(약 0.9m) 스스로 멈추고
+     * {@link ApproachStatus#ARRIVED}. 진행 상태는 {@link Listener#onApproachStatus}. 저장된 위치가 필요 없다.
+     */
+    void approachPerson();
+
+    /** {@link #approachPerson()} 중단 (로봇 정지). 다가가는 중이 아니면 아무것도 안 함 */
+    void stopApproach();
+
     /** 저장된 위치 목록 (temi 앱에서 저장한 이름, "home base" 포함) */
     List<String> getLocations();
 
@@ -87,9 +96,15 @@ public interface RobotController {
 
         /** 사람이 temi 앞에 감지됨(true) / 사라짐(false) */
         default void onPersonDetected(boolean detected) {}
+
+        /** {@link #approachPerson()} 진행 상태 */
+        default void onApproachStatus(ApproachStatus status) {}
     }
 
     enum MoveStatus { START, CALCULATING, GOING, REPOSING, OBSTACLE, COMPLETE, ABORT }
 
     enum SpeechStatus { STARTED, COMPLETED, ERROR, CANCELED }
+
+    /** 사람에게 다가가기: 찾는 중 → 다가가는 중 → 도착 / 장애물(계속 시도 중) / 놓침(끝남) */
+    enum ApproachStatus { SEARCHING, APPROACHING, ARRIVED, OBSTACLE, LOST }
 }

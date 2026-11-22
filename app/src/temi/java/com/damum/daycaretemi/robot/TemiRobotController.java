@@ -4,6 +4,8 @@ import android.util.Log;
 
 import com.robotemi.sdk.Robot;
 import com.robotemi.sdk.TtsRequest;
+import com.robotemi.sdk.listeners.OnBeWithMeStatusChangedListener;
+import com.robotemi.sdk.listeners.OnDetectionDataChangedListener;
 import com.robotemi.sdk.listeners.OnDetectionStateChangedListener;
 import com.robotemi.sdk.listeners.OnGoToLocationStatusChangedListener;
 import com.robotemi.sdk.listeners.OnLocationsUpdatedListener;
@@ -14,6 +16,10 @@ import com.robotemi.sdk.permission.Permission;
 import com.robotemi.sdk.navigation.model.SpeedLevel;
 import com.robotemi.sdk.navigation.model.SafetyLevel;
 
+import com.robotemi.sdk.model.DetectionData;
+
+import android.os.SystemClock;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -23,6 +29,7 @@ public final class TemiRobotController extends BaseRobotController implements
         OnRobotReadyListener, OnGoToLocationStatusChangedListener,
         OnMovementStatusChangedListener, OnLocationsUpdatedListener,
         OnDetectionStateChangedListener, OnRequestPermissionResultListener,
+        OnBeWithMeStatusChangedListener, OnDetectionDataChangedListener,
         Robot.TtsListener {
 
     private static final String TAG = "TemiRobot";
@@ -32,6 +39,12 @@ public final class TemiRobotController extends BaseRobotController implements
     private volatile boolean detectionConfigured;
     private SpeedLevel savedSpeed;     // setCautiousNavigation(true) 전 설정 (메인 스레드에서만 접근)
     private SafetyLevel savedSafety;
+
+    // approachPerson: 따라가기 모드(beWithMe)로 다가가다가, 감지 거리 ARRIVE_METERS 이하가 ARRIVE_HOLD_MS 유지되면 정지
+    private static final double ARRIVE_METERS = 0.9;
+    private static final long ARRIVE_HOLD_MS = 1000;
+    private boolean approaching;   // 메인 스레드에서만 접근
+    private long closeSince;
     private volatile String detectionDetail = "temi 연결 후 감지 권한을 설정해 주세요.";
 
     @Override public void start() {
@@ -42,6 +55,8 @@ public final class TemiRobotController extends BaseRobotController implements
         robot.addOnDetectionStateChangedListener(this);
         robot.addOnRequestPermissionResultListener(this);
         robot.addTtsListener(this);
+        robot.addOnBeWithMeStatusChangedListener(this);
+        robot.addOnDetectionDataChangedListener(this);
         if (robot.isReady()) onRobotReady(true);
     }
 
@@ -135,7 +150,74 @@ public final class TemiRobotController extends BaseRobotController implements
     }
     @Override public void turnBy(int degrees) { robot.turnBy(degrees); }
     @Override public void tiltHead(int degrees) { robot.tiltAngle(clampTilt(degrees), 0.5f); }
-    @Override public void stopMovement() { robot.stopMovement(); }
+    @Override public void stopMovement() {
+        approaching = false;   // 일부러 멈춘 것 → abort가 와도 LOST로 알리지 않음
+        robot.stopMovement();
+    }
+
+    // ------------------------------------------------------------ 사람에게 다가가기 (temi 실기기 미확인)
+
+    @Override public void approachPerson() {
+        approaching = true;
+        closeSince = 0;
+        notifyApproach(ApproachStatus.SEARCHING);
+        robot.beWithMe();
+    }
+
+    @Override public void stopApproach() {
+        if (!approaching) return;
+        approaching = false;
+        robot.stopMovement();
+    }
+
+    @Override public void onBeWithMeStatusChanged(String status) {
+        main.post(() -> {
+            Log.i(TAG, "onBeWithMeStatusChanged: " + status);
+            if (!approaching || status == null) return;
+            switch (status) {
+                case OnBeWithMeStatusChangedListener.SEARCH:
+                    notifyApproach(ApproachStatus.SEARCHING);
+                    break;
+                case OnBeWithMeStatusChangedListener.START:
+                case OnBeWithMeStatusChangedListener.CALCULATING:
+                case OnBeWithMeStatusChangedListener.TRACK:
+                    notifyApproach(ApproachStatus.APPROACHING);
+                    break;
+                case OnBeWithMeStatusChangedListener.OBSTACLE_DETECTED:
+                    notifyApproach(ApproachStatus.OBSTACLE);
+                    break;
+                case OnBeWithMeStatusChangedListener.ABORT:
+                    approaching = false;
+                    notifyApproach(ApproachStatus.LOST);
+                    break;
+                default:
+                    break;
+            }
+        });
+    }
+
+    /** 감지 모드가 켜져 있어야 온다(SETTINGS 권한 → enableDetection). 안 오면 도착 판정 없이 계속 따라감 */
+    @Override public void onDetectionDataChanged(DetectionData data) {
+        if (data == null) return;
+        final boolean detected = data.isDetected();
+        final double distance = data.getDistance();
+        main.post(() -> {
+            if (!approaching) return;
+            if (detected && distance > 0 && distance <= ARRIVE_METERS) {
+                long now = SystemClock.elapsedRealtime();
+                if (closeSince == 0) {
+                    closeSince = now;
+                } else if (now - closeSince >= ARRIVE_HOLD_MS) {
+                    Log.i(TAG, "approach 도착: " + String.format(java.util.Locale.ROOT, "%.2fm", distance));
+                    approaching = false;
+                    robot.stopMovement();
+                    notifyApproach(ApproachStatus.ARRIVED);
+                }
+            } else {
+                closeSince = 0;
+            }
+        });
+    }
     @Override public List<String> getLocations() {
         List<String> list = robot.getLocations();
         return list == null ? Collections.emptyList() : new ArrayList<>(list);

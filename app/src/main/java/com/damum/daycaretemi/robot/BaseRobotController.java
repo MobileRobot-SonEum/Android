@@ -71,6 +71,10 @@ public abstract class BaseRobotController implements RobotController {
         dispatch(l -> l.onLocationsUpdated(locations));
     }
 
+    protected void notifyApproach(ApproachStatus status) {
+        dispatch(l -> l.onApproachStatus(status));
+    }
+
     protected void notifyPerson(boolean detected) {
         dispatch(l -> l.onPersonDetected(detected));
     }

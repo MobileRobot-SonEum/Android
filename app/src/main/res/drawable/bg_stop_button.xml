@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 멈춤 버튼: 빨간 둥근 사각형 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/status_bad" />
+            <corners android:radius="44dp" />
+        </shape>
+    </item>
+</ripple>

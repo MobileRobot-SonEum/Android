@@ -19,6 +19,8 @@ public final class CommandRunnerScenarios {
         public void turnBy(int d) {}
         public void tiltHead(int d) {}
         public void stopMovement() { calls.add("stop"); }
+        public void approachPerson() {}
+        public void stopApproach() {}
         public List<String> getLocations() { return locations; }
         public void requestDetectionPermission() {}
         public boolean isDetectionConfigured() { return true; }

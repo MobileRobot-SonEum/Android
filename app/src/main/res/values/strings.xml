@@ -12,6 +12,20 @@
     <string name="games_subtitle">하고 싶은 게임을 골라요</string>
 
     <string name="feature_game">게임</string>
-    <string name="feature_meal">간식 &amp; 식사</string>
+    <string name="feature_meal">배식</string>
+
+    <string name="meal_setup_prompt">간식을 바구니에 담아주세요</string>
+    <string name="meal_setup_hint">바구니를 temi에 올리고, 받을 친구 수를 정한 뒤 완료를 눌러 주세요.\n받은 친구는 자리에 앉아 있도록 미리 알려 주세요.</string>
+    <string name="meal_children_label">받을 친구 수</string>
+    <string name="meal_minus">한 명 줄이기</string>
+    <string name="meal_plus">한 명 늘리기</string>
+    <string name="meal_done">완료</string>
+    <string name="meal_thank">고마워!</string>
+    <string name="meal_resume">다시 찾기</string>
+    <string name="meal_again">처음으로</string>
+    <string name="meal_stop">■ 멈춤</string>
+    <string name="meal_children_value">%d명</string>
+    <string name="meal_progress">%1$d / %2$d명 받았어요</string>
+    <string name="meal_finished_big">모두 받았어요! 🎉</string>
     <string name="feature_call">학부모 영상통화</string>
 </resources>
