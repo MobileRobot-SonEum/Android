@@ -4,22 +4,27 @@ import android.app.Application;
 import android.content.Context;
 
 import com.damum.daycaretemi.robot.RobotController;
+import com.damum.daycaretemi.safety.EmergencyMonitor;
 import com.damum.daycaretemi.server.ControlChannel;
 
 /**
  * 로봇은 하나 → RobotController도 앱 전체에 하나. 구현은 빌드(flavor)별 FlavorModule이 정한다.
  * 서버 명령 채널(ControlChannel)도 앱 전체에 하나: 앱이 켜지면 접속하고 끊기면 재접속한다.
+ * 응급 감지(EmergencyMonitor)도 앱 전체에서 항상 켜져 있다: 어느 화면에 있든 SafetyEvent를 받는다.
  */
 public class DaycareApp extends Application {
 
     private RobotController robot;
     private ControlChannel channel;
+    private EmergencyMonitor emergency;
 
     @Override
     public void onCreate() {
         super.onCreate();
         robot = FlavorModule.createRobot(this);
         robot.start();
+        emergency = new EmergencyMonitor(robot);
+        emergency.start();
         channel = new ControlChannel(this, robot);
         channel.start();   // local.properties 설정이 없으면 시작하지 않고 "설정 필요" 상태로 남음
     }

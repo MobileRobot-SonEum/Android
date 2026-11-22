@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.DaycareTemi" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
+    <!-- temi 화면은 밝은 테마로 고정 (기기가 야간 모드여도 같은 색) -->
+    <style name="Base.Theme.DaycareTemi" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/screen_bg</item>
     </style>
 </resources>

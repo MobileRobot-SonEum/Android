@@ -27,6 +27,8 @@
   - temi SDK는 `temiImplementation`이라 main에서 쓰면 emulator 빌드가 컴파일 에러로 막는다.
 - **새 temi 기능이 필요하면:** ① `RobotController`(인터페이스)에 메서드·이벤트 추가 → ② `TemiRobotController`(SDK 구현)와 ③ `FakeRobotController`(흉내 구현) **둘 다** 채운다 → ④ `assembleTemiDebug`와 `assembleEmulatorDebug` 둘 다 빌드되는지 확인한다.
 - `RobotController`는 `DaycareApp`이 앱 전체에 하나만 만든다. Activity에서는 `DaycareApp.robot(this)`로 받아서 **onStart에서 `addListener`, onStop에서 `removeListener`만** 한다. `start()`는 Activity에서 부르지 않는다.
+- 화면 흐름: 시작화면(`StartActivity`) → 메인화면(`MainActivity`) → 기능 화면. 하위 화면에는 상단 "← 뒤로" 버튼을 둔다(temi에는 Android 뒤로 버튼이 안 보임). 공통 색·스타일은 `res/values/colors.xml`, `themes.xml`(`TopBackButton`), 메뉴 카드는 `ui/MenuGrid`. 아이콘 이모지는 Android 6에서 보이는 Unicode 6.0까지만.
+- 응급 대응은 메인화면 버튼이 아니라 `EmergencyMonitor`에서 항상 켜져 있다. 감지 이벤트는 어느 화면에서든 `SafetyEventBus`로 보낸다.
 - 서버 명령 채널 `ControlChannel`도 `DaycareApp`이 하나만 만들고 앱 시작 시 접속한다. Activity에서는 `DaycareApp.channel(this)`로 받아 onStart/onStop에서 `addListener`/`removeListener`만 한다.
 - **아이 발화 원문은 로그(Logcat 포함)·파일에 남기지 않는다** (디버그 빌드도 글자 수·alert_level 같은 메타데이터만). 서버 명령의 speak 문장도 로그에 남기지 않는다.
 - 서버 주소·키·장치 ID는 `local.properties`에만 둔다(커밋 안 됨). 코드·저장소에 키를 적지 않는다.
@@ -74,8 +76,12 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
     src/main/                    ← 두 빌드 공통. temi SDK import 금지
       java/com/damum/daycaretemi/
         DaycareApp.java            Application. RobotController·ControlChannel 1개씩 생성·start() → DaycareApp.robot(ctx), channel(ctx)
-        MainActivity.java          첫 화면: 연결 상태, 연결되면 "안녕하세요", SafetyEvent 로그, 기능 화면 진입 버튼(숨바꼭질·놀이·서버 연결 테스트)
-        GameMenuActivity.java      놀이 메뉴: 기억·이야기 놀이 / 숨바꼭질
+        StartActivity.java         시작화면(런처): 앱 이름 + "시작" → 메인화면. temi 연결 시 "안녕하세요"
+        MainActivity.java          메인화면: 기능 카드(게임 / 간식 & 식사 / 학부모 영상통화). 기능 추가 = features()에 한 줄
+                                   오른쪽 위 상태(temi·서버)를 길게 누르면 서버 연결 테스트 화면(교사용)
+        GameMenuActivity.java      게임 화면: 숨바꼭질 / 기억·이야기 놀이. 게임 추가 = games()에 한 줄
+        ui/MenuItem.java, ui/MenuGrid.java   메뉴 카드·격자 공통 (target이 null이면 "준비 중")
+        safety/EmergencyMonitor.java   응급 이벤트를 앱 전체에서 항상 받는 곳 (DaycareApp이 start). 대응 규칙은 기능 5 담당이 채움
         play/MemoryGameActivity.java   기억·이야기 놀이 화면 (5문제, 오프라인, 로봇 이동 없음, temi 연결 시 음성 안내)
         play/MemoryGame.java, OfflineMemoryPlanner.java, PlaySupportCoach.java   게임 규칙 (Android 없음 → verification/에서 테스트)
         game/HideAndSeekGame.java      숨바꼭질 상태 머신 (Android UI 없음 → verification/에서 테스트)
@@ -144,7 +150,7 @@ temi에 설치 (adb는 와이파이 연결):
 ```bash
 adb connect <temi IP>:5555
 adb install -r app/build/outputs/apk/temi/debug/app-temi-debug.apk
-adb shell am start -S -n com.damum.daycaretemi/.MainActivity
+adb shell am start -S -n com.damum.daycaretemi/.StartActivity
 adb logcat -s DaycareTemi TemiRobot     # "onRobotReady: true", "onReadyChanged: true" 확인
 ```
 에뮬레이터: `app-emulator-debug.apk`를 같은 방식으로 설치, `adb logcat -s DaycareTemi FakeRobot SafetyEvent`.

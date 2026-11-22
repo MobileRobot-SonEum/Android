@@ -21,8 +21,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.DaycareTemi"
         android:usesCleartextTraffic="true">
+        <!-- 시작화면 (런처): 앱 이름 + 시작 버튼 -->
         <activity
-            android:name=".MainActivity"
+            android:name=".StartActivity"
             android:screenOrientation="landscape"
             android:exported="true">
             <intent-filter>
@@ -31,12 +32,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- 숨바꼭질 게임 (MainActivity 버튼으로 진입). 회전으로 게임이 끊기지 않도록 가로 고정 -->
+        <!-- 메인화면: 기능 카드 (게임, 간식 & 식사, 학부모 영상통화 …) -->
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <!-- 숨바꼭질 게임 (게임 화면에서 진입). 회전으로 게임이 끊기지 않도록 가로 고정 -->
         <activity
             android:name=".game.HideAndSeekActivity"
             android:screenOrientation="landscape"
             android:exported="false" />
-        <!-- 놀이 메뉴 (MainActivity 버튼으로 진입) → 기억·이야기 놀이 / 숨바꼭질. 인터넷·로봇 이동 없음 -->
+        <!-- 게임 화면 (메인화면의 "게임") → 숨바꼭질 / 기억·이야기 놀이 -->
         <activity
             android:name=".GameMenuActivity"
             android:screenOrientation="landscape"
@@ -45,7 +51,7 @@
             android:name=".play.MemoryGameActivity"
             android:screenOrientation="landscape"
             android:exported="false" />
-        <!-- 에이전트 서버 연결 테스트 (health, 아이 모드 대화, 명령 채널 상태) -->
+        <!-- 에이전트 서버 연결 테스트 (교사용: 메인화면 오른쪽 위 상태 글자를 길게 누름) -->
         <activity
             android:name=".server.ConnectionTestActivity"
             android:screenOrientation="landscape"

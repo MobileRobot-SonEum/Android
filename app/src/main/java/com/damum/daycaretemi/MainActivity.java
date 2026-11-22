@@ -2,60 +2,80 @@ package com.damum.daycaretemi;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
-import com.damum.daycaretemi.game.HideAndSeekActivity;
 import com.damum.daycaretemi.robot.RobotController;
-import com.damum.daycaretemi.safety.SafetyEvent;
 import com.damum.daycaretemi.server.ConnectionTestActivity;
-import com.damum.daycaretemi.safety.SafetyEventBus;
+import com.damum.daycaretemi.server.ControlChannel;
+import com.damum.daycaretemi.ui.MenuGrid;
+import com.damum.daycaretemi.ui.MenuItem;
 
-/** 첫 화면: RobotController 연결 상태 표시, 연결되면 "안녕하세요", 기능 화면 진입 버튼. */
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * 메인화면 (시작화면의 "시작"에서 진입): 기능 카드 격자.
+ * <p><b>기능 추가:</b> {@link #features()}에 MenuItem 한 줄을 추가한다. 화면(Activity)이 아직 없으면 target에 null → "준비 중".
+ * <p>응급 대응은 여기 버튼이 아니라 앱 전체에서 항상 켜져 있다 ({@code safety.EmergencyMonitor}).
+ * <p>교사용: 오른쪽 위 상태 글자를 길게 누르면 서버 연결 테스트 화면.
+ */
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TAG = "DaycareTemi";
-    private static final String KEY_GREETED = "greeted";
+    private static final int COLUMNS = 3;
 
     private RobotController robot;
+    private ControlChannel channel;
     private TextView statusText;
-    private boolean greeted;
+    private boolean robotReady;
+    private ControlChannel.State channelState = ControlChannel.State.NOT_CONFIGURED;
 
     private final RobotController.Listener robotListener = new RobotController.Listener() {
         @Override
         public void onReadyChanged(boolean ready) {
-            Log.i(TAG, "onReadyChanged: " + ready);
-            statusText.setText(ready ? R.string.status_connected : R.string.status_waiting);
-            if (ready && !greeted) {
-                greeted = true;
-                robot.speak("안녕하세요");
-            }
-        }
-
-        @Override
-        public void onPersonDetected(boolean detected) {
-            Log.i(TAG, "onPersonDetected: " + detected);
+            robotReady = ready;
+            renderStatus();
         }
     };
 
-    private final SafetyEventBus.Listener safetyListener = (SafetyEvent e) ->
-            Log.i(TAG, "SafetyEvent 수신: " + e);   // 응급 시나리오 흐름은 이후 여기에 연결
+    private final ControlChannel.Listener channelListener = new ControlChannel.Listener() {
+        @Override
+        public void onStateChanged(ControlChannel.State state, String detail) {
+            channelState = state;
+            renderStatus();
+        }
+    };
+
+    /** 메인화면 기능 목록. 순서대로 3칸씩 배치된다. */
+    private List<MenuItem> features() {
+        return Arrays.asList(
+                new MenuItem("🎮", getString(R.string.feature_game), "숨바꼭질 · 기억 놀이",
+                        ContextCompat.getColor(this, R.color.card_game), GameMenuActivity.class),
+                new MenuItem("🍱", getString(R.string.feature_meal), "식판·간식 나눠 주기",
+                        ContextCompat.getColor(this, R.color.card_meal), null),
+                new MenuItem("📹", getString(R.string.feature_call), "엄마 아빠와 화상 통화",
+                        ContextCompat.getColor(this, R.color.card_call), null)
+        );
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        statusText = findViewById(R.id.status_text);
         robot = DaycareApp.robot(this);
-        if (savedInstanceState != null) greeted = savedInstanceState.getBoolean(KEY_GREETED);
-        findViewById(R.id.btn_hide_and_seek).setOnClickListener(v ->
-                startActivity(new Intent(this, HideAndSeekActivity.class)));
-        findViewById(R.id.btn_games).setOnClickListener(v ->
-                startActivity(new Intent(this, GameMenuActivity.class)));
-        findViewById(R.id.btn_connection_test).setOnClickListener(v ->
-                startActivity(new Intent(this, ConnectionTestActivity.class)));
+        channel = DaycareApp.channel(this);
+        statusText = findViewById(R.id.status_text);
+
+        findViewById(R.id.btn_back).setOnClickListener(v -> finish());
+        MenuGrid.render(this, findViewById(R.id.feature_grid), features(), COLUMNS);
+
+        statusText.setOnLongClickListener(v -> {
+            startActivity(new Intent(this, ConnectionTestActivity.class));
+            return true;
+        });
         FlavorModule.attachDevTools(this, findViewById(R.id.dev_container));
     }
 
@@ -63,19 +83,26 @@ public class MainActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         robot.addListener(robotListener);
-        SafetyEventBus.get().subscribe(safetyListener);
+        channel.addListener(channelListener);
     }
 
     @Override
     protected void onStop() {
         robot.removeListener(robotListener);
-        SafetyEventBus.get().unsubscribe(safetyListener);
+        channel.removeListener(channelListener);
         super.onStop();
     }
 
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putBoolean(KEY_GREETED, greeted);
+    private void renderStatus() {
+        String server;
+        switch (channelState) {
+            case CONNECTED: server = "서버 연결됨"; break;
+            case CONNECTING: case RECONNECTING: server = "서버 연결 중"; break;
+            case NOT_CONFIGURED: server = "서버 설정 없음"; break;
+            default: server = "서버 끊김";
+        }
+        statusText.setText((robotReady ? "● temi 연결됨" : "○ temi 대기 중") + "\n● " + server);
+        boolean allOk = robotReady && channelState == ControlChannel.State.CONNECTED;
+        statusText.setTextColor(ContextCompat.getColor(this, allOk ? R.color.status_ok : R.color.status_wait));
     }
 }

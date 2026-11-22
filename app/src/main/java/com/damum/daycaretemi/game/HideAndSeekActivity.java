@@ -88,6 +88,7 @@ public class HideAndSeekActivity extends AppCompatActivity {
                 .show());
         // 로봇 정지는 게임 상태와 상관없이 언제든 요청 가능
         stopButton.setOnClickListener(v -> game.stopByTeacher());
+        findViewById(R.id.btn_back).setOnClickListener(v -> finish());   // onStop에서 game.detach() → 진행 중이면 중단·정지
         FlavorModule.attachDevTools(this, findViewById(R.id.dev_container));
         refreshRouteText();
     }

@@ -20,6 +20,13 @@
             android:orientation="vertical"
             android:padding="22dp">
 
+            <!-- 게임 화면으로 돌아가기 (화면을 벗어나면 게임은 자동 중단·로봇 정지) -->
+            <TextView
+                android:id="@+id/btn_back"
+                style="@style/TopBackButton"
+                android:layout_marginBottom="12dp"
+                android:text="← 게임으로" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

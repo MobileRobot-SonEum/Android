@@ -1,8 +1,17 @@
 <resources>
     <string name="app_name">어린이집 temi</string>
+    <string name="app_tagline">우리 반 친구 테미</string>
+    <string name="start">시작</string>
     <string name="status_waiting">temi 연결 대기 중…</string>
     <string name="status_connected">temi 연결됨</string>
-    <string name="menu_hide_and_seek">숨바꼭질</string>
-    <string name="menu_games">놀이</string>
-    <string name="menu_connection_test">서버 연결 테스트</string>
+
+    <string name="back_to_start">← 처음으로</string>
+    <string name="back_to_main">← 메인으로</string>
+    <string name="main_title">무엇을 할까요?</string>
+    <string name="games_title">게임</string>
+    <string name="games_subtitle">하고 싶은 게임을 골라요</string>
+
+    <string name="feature_game">게임</string>
+    <string name="feature_meal">간식 &amp; 식사</string>
+    <string name="feature_call">학부모 영상통화</string>
 </resources>
