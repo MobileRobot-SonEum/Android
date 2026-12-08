@@ -8,3 +8,9 @@ agent.baseUrl=
 agent.apiKey=
 # temi 장치 ID (영문·숫자·.·_·- 1~64자). /agent/child의 device_id, /ws/temi의 X-Device-Id
 temi.deviceId=
+
+# temi 화면 '선생님 AI'(AI 모드)용 temi_teacher 역할 키 (temi 키와 다른 값)
+#   /agent/teacher, /robot/stop, /robot/jobs 조회만 가능. 승인은 교사 앱 전용
+agent.teacherApiKey=
+# '선생님 AI' 화면 잠금 PIN (숫자 4~8자리). 비워 두면 선생님 AI에 들어갈 수 없음
+ai.teacherPin=

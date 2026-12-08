@@ -112,6 +112,22 @@ public final class ControlChannel {
     private State state = State.NOT_CONFIGURED;
     private String stateDetail = "";
     private String executor = "";
+    /** 마지막으로 보낸 hello의 temi 준비 상태·위치 목록 (바뀌면 다시 보냄) */
+    private Boolean helloReady;
+    private List<String> helloLocations;
+
+    /** temi가 준비되거나 저장 위치가 바뀌면 hello를 다시 보낸다 → 서버가 장소 대응표와 비교 (locations_missing) */
+    private final RobotController.Listener helloListener = new RobotController.Listener() {
+        @Override
+        public void onReadyChanged(boolean ready) {
+            resendHelloIfChanged();
+        }
+
+        @Override
+        public void onLocationsUpdated(List<String> locations) {
+            resendHelloIfChanged();
+        }
+    };
 
     private final Runnable reconnect = this::connect;
     private final Runnable appPing = new Runnable() {
@@ -134,6 +150,7 @@ public final class ControlChannel {
         if (started) return;
         started = true;
         runner.attach();
+        robot.addListener(helloListener);
         String problem = ServerConfig.problem();
         if (problem != null) {
             setState(State.NOT_CONFIGURED, problem);
@@ -419,20 +436,40 @@ public final class ControlChannel {
 
     private void sendHello(WebSocket ws) {
         try {
+            boolean ready = robot.isReady();
             List<String> locations;
             try {
-                locations = robot.getLocations();
+                locations = ready ? robot.getLocations() : null;
             } catch (RuntimeException e) {
-                locations = Collections.emptyList();
+                locations = null;
             }
+            if (locations == null) locations = Collections.emptyList();
             JSONObject hello = msg("hello")
                     .put("device_id", ServerConfig.DEVICE_ID_VALUE)
                     .put("app_version", BuildConfig.VERSION_NAME)
                     .put("protocol", PROTOCOL)
-                    .put("locations", new JSONArray(locations == null ? Collections.<String>emptyList() : locations));
+                    .put("robot_ready", ready)   // false면 서버는 위치 목록을 '아직 모름'으로 본다
+                    .put("locations", new JSONArray(locations));
             sendJson(ws, hello);
+            helloReady = ready;
+            helloLocations = new ArrayList<>(locations);
+            Log.i(TAG, "hello: robot_ready=" + ready + " 위치 " + locations.size() + "개");
         } catch (JSONException ignored) {
         }
+    }
+
+    /** 메인 스레드. 연결 중이고 준비 상태·위치 목록이 마지막 hello와 다르면 다시 보낸다 */
+    private void resendHelloIfChanged() {
+        if (state != State.CONNECTED || socket == null || helloReady == null) return;
+        boolean ready = robot.isReady();
+        List<String> locations;
+        try {
+            locations = ready ? robot.getLocations() : Collections.<String>emptyList();
+        } catch (RuntimeException e) {
+            locations = Collections.emptyList();
+        }
+        if (helloReady == ready && locations != null && locations.equals(helloLocations)) return;
+        sendHello(socket);
     }
 
     private static JSONObject ack(String id) {

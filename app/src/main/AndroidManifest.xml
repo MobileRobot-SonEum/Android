@@ -56,6 +56,25 @@
             android:name=".meal.MealServingActivity"
             android:screenOrientation="landscape"
             android:exported="false" />
+        <!-- AI 모드 (메인화면의 "AI 모드") → 선생님 AI(PIN) / 친구 테미 / 음성 인식 시험 -->
+        <activity
+            android:name=".ai.AiModeActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <activity
+            android:name=".ai.TeacherAgentActivity"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:exported="false" />
+        <activity
+            android:name=".ai.ChildChatActivity"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:exported="false" />
+        <activity
+            android:name=".ai.AsrTestActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
         <!-- 에이전트 서버 연결 테스트 (교사용: 메인화면 오른쪽 위 상태 글자를 길게 누름) -->
         <activity
             android:name=".server.ConnectionTestActivity"
@@ -68,6 +87,10 @@
         <!-- 구버전 Launcher의 Detection Mode에서 Kiosk 앱 선언 필요.
              선언만으로 선택되지 않으므로 temi 설정에서 이 앱을 Kiosk로 선택해야 합니다. -->
         <meta-data android:name="com.robotemi.sdk.metadata.KIOSK" android:value="true" />
+        <!-- temi 기본 NLU 끄기: 이 앱이 Kiosk로 떠 있는 동안 temi 음성 인식 결과(askQuestion·"헤이 테미")를
+             temi가 해석하지 않고 앱의 onAsrResult로만 넘긴다. KIOSK 선언 + temi 설정에서 Kiosk 선택이 필요.
+             2026-12-01 실기기: 이게 없으면 "놀이방으로 가줘"를 temi가 직접 해석하려다 "의미를 찾지 못했습니다"를 띄움 -->
+        <meta-data android:name="com.robotemi.sdk.metadata.OVERRIDE_NLU" android:value="true" />
         <!-- temi 런처에 스킬(앱)로 표시 -->
         <meta-data
             android:name="com.robotemi.sdk.metadata.SKILL"

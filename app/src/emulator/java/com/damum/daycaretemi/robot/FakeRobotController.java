@@ -15,6 +15,7 @@ import java.util.List;
  *   <li>turnBy: START → 1초 뒤 COMPLETE</li>
  *   <li>speak: STARTED → 글자 수에 비례한 시간 뒤 COMPLETED</li>
  *   <li>사람 감지는 개발 패널에서 {@link #simulatePersonDetected}로 발생</li>
+ *   <li>askQuestion: SPEAKING → 듣는 중(LISTENING) → 2초 뒤 정해진 예시 문장 인식 → IDLE</li>
  * </ul>
  */
 public final class FakeRobotController extends BaseRobotController {
@@ -37,6 +38,11 @@ public final class FakeRobotController extends BaseRobotController {
     private boolean detectionConfigured = true;
     private final List<Runnable> pendingSpeeches = new ArrayList<>();
     private boolean approaching;
+    /** askQuestion 흉내: 듣기 시작 2초 뒤 인식되는 예시 문장 (가짜 문장이라 원문 로그 대상 아님) */
+    private static final String[] SAMPLE_ASR = {"테미 괜찮아", "식탁으로 가서 간식 시간이라고 말해 줘", "사과는 영어로 뭐야"};
+    private static final long ASR_LISTEN_MS = 2000;
+    private int sampleIndex;
+    private final List<Runnable> pendingAsr = new ArrayList<>();
     private final Runnable approachFound = () -> {
         if (!approaching) return;
         log("approach: 사람 찾음 → 다가가는 중");
@@ -191,6 +197,46 @@ public final class FakeRobotController extends BaseRobotController {
         approaching = false;
         main.removeCallbacks(approachFound);
         main.removeCallbacks(approachArrived);
+    }
+
+    @Override
+    public void askQuestion(String prompt) {
+        main.post(() -> {
+            cancelAsr();
+            String p = prompt == null ? "" : prompt;
+            long speakMs = Math.max(800, p.length() * 150L);
+            String sample = SAMPLE_ASR[sampleIndex++ % SAMPLE_ASR.length];
+            log("askQuestion(" + p.length() + "자) → " + speakMs + "ms 말하기, " + ASR_LISTEN_MS + "ms 뒤 예시 인식");
+            notifyConversation(ConversationStatus.SPEAKING);
+            notifyConversationView(true);
+            Runnable listen = () -> notifyConversation(ConversationStatus.LISTENING);
+            Runnable result = () -> {
+                pendingAsr.clear();
+                log("인식(예시): \"" + sample + "\"");
+                notifyAsr(sample);
+                notifyConversation(ConversationStatus.IDLE);
+                notifyConversationView(false);
+            };
+            pendingAsr.add(listen);
+            pendingAsr.add(result);
+            main.postDelayed(listen, speakMs);
+            main.postDelayed(result, speakMs + ASR_LISTEN_MS);
+        });
+    }
+
+    @Override
+    public void finishConversation() {
+        main.post(() -> {
+            log("finishConversation()");
+            cancelAsr();
+            notifyConversation(ConversationStatus.IDLE);
+            notifyConversationView(false);
+        });
+    }
+
+    private void cancelAsr() {
+        for (Runnable r : pendingAsr) main.removeCallbacks(r);
+        pendingAsr.clear();
     }
 
     @Override

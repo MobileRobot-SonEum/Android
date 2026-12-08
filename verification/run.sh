@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 로봇·Android 없이 게임/명령/배식 로직을 JVM에서 시험한다 (android.* 는 stubs/의 흉내).
+# 로봇·Android 없이 게임/명령/배식/AI 모드 단계 표시 로직을 JVM에서 시험한다 (android.* 는 stubs/의 흉내).
 # 실행: bash verification/run.sh   (javac·java는 Android Studio JBR 사용)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -16,12 +16,13 @@ javac -encoding UTF-8 -d "$ROOT/classes" \
   "$PKG"/play/MemoryGame.java \
   "$PKG"/play/OfflineMemoryPlanner.java \
   "$PKG"/play/PlaySupportCoach.java \
-  "$PKG"/meal/ServingSession.java \
+  "$PKG"/meal/ServingSession.java   "$PKG"/ai/TeacherStep.java   "$PKG"/ai/TeacherSteps.java \
   "$ROOT"/test/TestScenarios.java \
   "$ROOT"/test/CommandRunnerScenarios.java \
   "$ROOT"/test/LiteGameScenarios.java \
-  "$ROOT"/test/ServingScenarios.java
+  "$ROOT"/test/ServingScenarios.java   "$ROOT"/test/AiModeScenarios.java
 java -cp "$ROOT/classes" TestScenarios
 java -cp "$ROOT/classes" CommandRunnerScenarios
 java -cp "$ROOT/classes" LiteGameScenarios
 java -cp "$ROOT/classes" ServingScenarios
+java -cp "$ROOT/classes" AiModeScenarios

@@ -21,6 +21,8 @@ public final class CommandRunnerScenarios {
         public void stopMovement() { calls.add("stop"); }
         public void approachPerson() {}
         public void stopApproach() {}
+        public void askQuestion(String prompt) {}
+        public void finishConversation() {}
         public List<String> getLocations() { return locations; }
         public void requestDetectionPermission() {}
         public boolean isDetectionConfigured() { return true; }

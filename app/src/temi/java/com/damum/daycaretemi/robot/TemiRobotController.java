@@ -2,9 +2,11 @@ package com.damum.daycaretemi.robot;
 
 import android.util.Log;
 
+import com.robotemi.sdk.NlpResult;
 import com.robotemi.sdk.Robot;
 import com.robotemi.sdk.TtsRequest;
 import com.robotemi.sdk.listeners.OnBeWithMeStatusChangedListener;
+import com.robotemi.sdk.listeners.OnConversationStatusChangedListener;
 import com.robotemi.sdk.listeners.OnDetectionDataChangedListener;
 import com.robotemi.sdk.listeners.OnDetectionStateChangedListener;
 import com.robotemi.sdk.listeners.OnGoToLocationStatusChangedListener;
@@ -30,7 +32,8 @@ public final class TemiRobotController extends BaseRobotController implements
         OnMovementStatusChangedListener, OnLocationsUpdatedListener,
         OnDetectionStateChangedListener, OnRequestPermissionResultListener,
         OnBeWithMeStatusChangedListener, OnDetectionDataChangedListener,
-        Robot.TtsListener {
+        Robot.TtsListener, Robot.AsrListener, OnConversationStatusChangedListener,
+        Robot.WakeupWordListener, Robot.NlpListener, Robot.ConversationViewAttachesListener {
 
     private static final String TAG = "TemiRobot";
     private static final float DETECTION_METERS = 1.5f;
@@ -57,6 +60,12 @@ public final class TemiRobotController extends BaseRobotController implements
         robot.addTtsListener(this);
         robot.addOnBeWithMeStatusChangedListener(this);
         robot.addOnDetectionDataChangedListener(this);
+        robot.addAsrListener(this);
+        robot.addOnConversationStatusChangedListener(this);
+        robot.addWakeupWordListener(this);
+        // 아래 둘은 진단용: temi 기본 대화(NLU·대화 화면)가 끼어드는지 로그로 확인 (OVERRIDE_NLU 판단)
+        robot.addNlpListener(this);
+        robot.addConversationViewAttachesListener(this);
         if (robot.isReady()) onRobotReady(true);
     }
 
@@ -218,6 +227,53 @@ public final class TemiRobotController extends BaseRobotController implements
             }
         });
     }
+    // ------------------------------------------------------------ 음성 인식 (인식 원문은 로그 금지)
+
+    @Override public void askQuestion(String prompt) {
+        Log.i(TAG, "askQuestion: 안내 글자 수 " + (prompt == null ? 0 : prompt.length())
+                + " wakeupDisabled=" + robot.isWakeupDisabled());
+        robot.askQuestion(prompt == null ? "" : prompt);
+    }
+
+    @Override public void finishConversation() {
+        Log.i(TAG, "finishConversation");
+        robot.finishConversation();
+    }
+
+    @Override public void onAsrResult(String asrResult) {
+        String text = asrResult == null ? "" : asrResult;
+        Log.i(TAG, "onAsrResult: 글자 수 " + text.length());
+        notifyAsr(text);
+    }
+
+    @Override public void onConversationStatusChanged(int status, String text) {
+        ConversationStatus s;
+        switch (status) {
+            case OnConversationStatusChangedListener.LISTENING: s = ConversationStatus.LISTENING; break;
+            case OnConversationStatusChangedListener.THINKING: s = ConversationStatus.THINKING; break;
+            case OnConversationStatusChangedListener.SPEAKING: s = ConversationStatus.SPEAKING; break;
+            default: s = ConversationStatus.IDLE;
+        }
+        Log.i(TAG, "onConversationStatusChanged: " + s);   // text(발화·답변)는 남기지 않음
+        notifyConversation(s);
+    }
+
+    @Override public void onWakeupWord(String wakeupWord, int direction) {
+        Log.i(TAG, "onWakeupWord: direction=" + direction);   // 호출어 문장도 남기지 않음
+        notifyWakeup();
+    }
+
+    /** temi 기본 NLU가 인식 결과를 처리함 = 기본 대화가 끼어든 신호. action 이름만 남긴다(resolvedQuery는 발화라 금지) */
+    @Override public void onNlpCompleted(NlpResult result) {
+        Log.i(TAG, "diag: onNlpCompleted action=" + (result == null ? null : result.action));
+    }
+
+    /** temi 기본 대화 화면이 붙음/떨어짐 = 기본 대화가 끼어든 신호 */
+    @Override public void onConversationAttaches(boolean attached) {
+        Log.i(TAG, "diag: onConversationAttaches " + attached);
+        notifyConversationView(attached);
+    }
+
     @Override public List<String> getLocations() {
         List<String> list = robot.getLocations();
         return list == null ? Collections.emptyList() : new ArrayList<>(list);

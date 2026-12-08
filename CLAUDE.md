@@ -29,6 +29,12 @@
 - `RobotController`는 `DaycareApp`이 앱 전체에 하나만 만든다. Activity에서는 `DaycareApp.robot(this)`로 받아서 **onStart에서 `addListener`, onStop에서 `removeListener`만** 한다. `start()`는 Activity에서 부르지 않는다.
 - 화면 흐름: 시작화면(`StartActivity`) → 메인화면(`MainActivity`) → 기능 화면. 하위 화면에는 상단 "← 뒤로" 버튼을 둔다(temi에는 Android 뒤로 버튼이 안 보임). 공통 색·스타일은 `res/values/colors.xml`, `themes.xml`(`TopBackButton`), 메뉴 카드는 `ui/MenuGrid`. 아이콘 이모지는 Android 6에서 보이는 Unicode 6.0까지만.
 - 배식 흐름: 선생님이 인원(1~30) 설정 → 완료 → `approachPerson()` → 도착 → 아이가 "고마워!" → 150° 돌아선 뒤 다음 아이 찾기 → 인원수만큼 받으면 끝. 아이를 구분하지 못하므로 받은 아이는 자리에 앉아 있어야 함. 놓치면 2번 다시 찾고, 그래도 못 찾거나 45초 안에 못 가면 멈추고 선생님 "다시 찾기". 멈춤 버튼·응급 이벤트·화면 이탈 시 정지. 서버의 `start_delivery` 명령과는 아직 연결 안 함(not_implemented 그대로).
+- AI 모드(메인 "AI 모드" → `ai/AiModeActivity`): **선생님 AI**(`TeacherAgentActivity`, PIN 잠금, temi_teacher 키로 `/agent/teacher`·`/robot/stop`·`/robot/jobs`) / **친구 테미**(`ChildChatActivity`, temi 키로 `/agent/child`) / 음성 인식 시험(`AsrTestActivity`). 서버 LLM 하나를 두 모드가 같이 씀(서버 `OLLAMA_NUM_PARALLEL` 기본 2).
+  - 선생님 AI: 실행 단계는 `TeacherSteps`가 도구 이름 → 한국어(새 도구는 `describe`에 한 줄), 로봇 작업은 1초마다 `/robot/jobs/{id}` 조회(최대 5분), needs_teacher면 같은 입력란에서 답 → `session_id`로 이어 감(서버 메모리 10분, 404면 새 지시). 멈춤 버튼은 잠금과 무관하게 항상 보임: 로컬 `stopMovement`·`cancelSpeech` + 서버 `/robot/stop`(남은 명령 큐 비움). 부모 메시지 초안은 내용 없이 "교사 앱 승인 대기"만. 화면 이탈(onStop)·3분 무입력이면 다시 잠금, PIN 5번 틀리면 30초 잠금.
+  - 친구 테미: alert가 와도 아이 화면엔 경고 없음(교사 알림은 서버). 5xx·네트워크 오류는 1초 뒤 1회 재시도 후 `AgentApi.FALLBACK_REPLY`. 새 말을 보내면 앞 요청 취소. 얼굴은 `TemiFaceView`(그림, 이모지 아님).
+  - 두 화면 모두 `RobotBusyWatcher`로 "이동 중" 표시(로봇 goTo·다가가기 + 명령 채널의 미완료 명령).
+  - 입력은 음성 중심: 큰 마이크 버튼(`VoiceInput`), 키보드는 '키보드로 입력' 뒤에. 선생님 AI는 인식 문장 2초 뒤 자동 전송(취소·다시 말하기, 되묻기 중이면 temi가 질문을 읽고 들음, 추천 지시도 같은 방식). 친구 테미는 인식 즉시 전송, 무음·실패면 "다시 말해 줄래?" 1회. 로봇 작업이 끝나면 답변 아래 "✓ 놀이방 도착"(`TeacherSteps.resultLine`, /robot/jobs 결과).
+  - 멈춤 이후 명령 차단은 서버 정지 번호(stop epoch)로 처리됨(응답 `stopped=true`).
 - 응급 대응은 메인화면 버튼이 아니라 `EmergencyMonitor`에서 항상 켜져 있다. 감지 이벤트는 어느 화면에서든 `SafetyEventBus`로 보낸다.
 - 서버 명령 채널 `ControlChannel`도 `DaycareApp`이 하나만 만들고 앱 시작 시 접속한다. Activity에서는 `DaycareApp.channel(this)`로 받아 onStart/onStop에서 `addListener`/`removeListener`만 한다.
 - **아이 발화 원문은 로그(Logcat 포함)·파일에 남기지 않는다** (디버그 빌드도 글자 수·alert_level 같은 메타데이터만). 서버 명령의 speak 문장도 로그에 남기지 않는다.
@@ -100,6 +106,15 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
         server/ControlChannel.java     wss /ws/temi 명령 채널: ack·ping/pong·재접속(3→30초)·최근 명령 20개
         server/CommandRunner.java      명령 큐 → RobotController (go_to·speak·stop, start_game·start_delivery는 not_implemented)
         server/ConnectionTestActivity.java  서버 연결 테스트 화면 (메뉴)
+        server/TeacherConfig.java      선생님 AI 키(agent.teacherApiKey)·PIN(ai.teacherPin)
+        server/TeacherApi.java         POST /agent/teacher(읽기 75초)·/robot/stop, GET /robot/jobs/{id} (temi_teacher 키)
+        ai/AiModeActivity.java         AI 모드 선택: 선생님 AI / 친구 테미 + 음성 인식 시험 버튼
+        ai/TeacherAgentActivity.java   선생님 AI (PIN, 지시·추천 지시, 단계 목록, 되묻기 답, 멈춤, 다시 시도)
+        ai/TeacherStep.java, TeacherSteps.java   단계 표시 규칙 (Android 없음 → verification/에서 테스트)
+        ai/ChildChatActivity.java      친구 테미 (큰 글씨·얼굴·추천 질문·생각 중·대체 답변)
+        ai/TemiFaceView.java           테미 얼굴 그림 (IDLE/THINKING/SPEAKING)
+        ai/RobotBusyWatcher.java       "이동 중" 표시 (AI 모드 두 화면 공통)
+        ai/AsrTestActivity.java        음성 인식 시험 (askQuestion → onAsrResult, 한국어 여부 표시, 로그 금지)
       res/raw/isrg_root_x1.pem   Let's Encrypt ISRG Root X1 (SHA-256 지문은 파일 머리·TrustedHttp에)
       keepRules/rules.keep       R8 keep 규칙 (AGP 9 방식, 기존 proguard-rules.pro 역할)
       res/layout/activity_main.xml   상태 텍스트 + 기능 버튼 + dev_container(빌드별 영역)
@@ -114,7 +129,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
       java/.../dev/DevLog.java
       res/layout/dev_panel.xml, res/values/dev_styles.xml
   docs/HIDE_AND_SEEK_GUIDE.md    숨바꼭질 사용·안전 가이드 (전진), docs/HIDE_AND_SEEK_NOTES.md 변경 기록
-  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이, 배식. `bash verification/run.sh` (JBR의 javac 필요)
+  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이, 배식, AI 모드 단계 표시. `bash verification/run.sh` (JBR의 javac 필요)
   gradle/libs.versions.toml      모든 의존성 버전 (단일 출처)
   gradle/gradle-daemon-jvm.properties   Gradle JDK 25 툴체인
   CLAUDE.md
@@ -134,7 +149,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
 - Android Studio: **Build Variants** 창에서 `temiDebug` / `emulatorDebug` 선택 후 Run.
 - 에뮬레이터 AVD는 **32비트 ARM 번역을 지원하는 이미지**여야 설치됨 (예: API 30 Google APIs x86_64 — abilist에 `armeabi-v7a` 있음. API 37 이미지는 없음).
 
-FakeRobotController 동작: 0.5초 뒤 연결됨 / goTo 2초 뒤 COMPLETE(없는 위치는 ABORT) / turnBy 1초 뒤 COMPLETE / approachPerson 0.7초 뒤 APPROACHING, 2.5초 뒤 ARRIVED(개발 패널 "다가가기 놓침" → LOST) / speak 글자 수×150ms(최소 0.8s) 뒤 COMPLETED / 이동 중 stopMovement → ABORT / 위치 목록 `["home base", "블록 코너", "식탁", "교사 책상", "놀이방"]`.
+FakeRobotController 동작: 0.5초 뒤 연결됨 / goTo 2초 뒤 COMPLETE(없는 위치는 ABORT) / turnBy 1초 뒤 COMPLETE / approachPerson 0.7초 뒤 APPROACHING, 2.5초 뒤 ARRIVED(개발 패널 "다가가기 놓침" → LOST) / speak 글자 수×150ms(최소 0.8s) 뒤 COMPLETED / askQuestion: SPEAKING → LISTENING → 2초 뒤 예시 문장 3개를 돌아가며 onAsrResult → IDLE / 이동 중 stopMovement → ABORT / 위치 목록 `["home base", "블록 코너", "식탁", "교사 책상", "놀이방"]`.
 
 ## 빌드·설치
 ```bash
@@ -147,7 +162,7 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"     # Git Bash
 ./gradlew assembleDebug           # 둘 다
 ```
 `local.properties`(sdk.dir)는 git에 없음 — Android Studio가 자동 생성하거나 직접 `sdk.dir=C\:\\Users\\<사용자>\\AppData\\Local\\Android\\Sdk` 작성.
-에이전트 서버 항목(`agent.baseUrl`, `agent.apiKey`, `temi.deviceId`)도 여기에 추가 → BuildConfig로 주입 (`local.properties.example` 참고, 바꾸면 다시 빌드). ⚠ 키는 APK 안 BuildConfig에 평문으로 들어가므로 APK를 밖에 배포하지 않는다.
+에이전트 서버 항목(`agent.baseUrl`, `agent.apiKey`, `temi.deviceId`, 선생님 AI용 `agent.teacherApiKey`·`ai.teacherPin`)도 여기에 추가 → BuildConfig로 주입 (`local.properties.example` 참고, 바꾸면 다시 빌드). ⚠ 키는 APK 안 BuildConfig에 평문으로 들어가므로 APK를 밖에 배포하지 않는다.
 
 temi에 설치 (adb는 와이파이 연결):
 ```bash
@@ -163,7 +178,9 @@ adb logcat -s DaycareTemi TemiRobot     # "onRobotReady: true", "onReadyChanged:
 - 주행 설정: `setGoToSpeed(SpeedLevel)`, `setNavigationSafety(SafetyLevel)` (SLOW/MEDIUM/HIGH/DEFAULT, SETTINGS 권한 필요, temi 시스템 설정에 남음). `RobotController.setCautiousNavigation(true/false)`로 감쌌음 — 켜기 전 값을 기억했다가 false 때 되돌림. `goTo()` 자체는 속도를 바꾸지 않음. 실기기에서 켜기/복원 동작 확인.
 - TTS 취소: `cancelAllTtsRequests()` → `cancelSpeech()`.
 - 사람에게 다가가기(배식): `beWithMe()`(따라가기 모드, 상태 search/start/calculating/track/obstacle detected/abort) + `OnDetectionDataChangedListener`(DetectionData: distance·angle·isDetected). `RobotController.approachPerson()`으로 감쌈 — 감지 거리 0.9m 이하 1초 유지 시 `stopMovement()` + ARRIVED, abort → LOST. **temi 실기기 미확인**: DetectionData는 감지 모드(SETTINGS 권한)가 켜져 있어야 올 것으로 보이고, 안 오면 도착 판정 없이 계속 따라감(아이가 "고마워!"를 누르면 멈춤). 따라가기 속도가 `setGoToSpeed`의 영향을 받는지도 미확인.
-- 음성 인식(ASR): `addAsrListener(AsrListener.onAsrResult(String))`, `addWakeupWordListener(onWakeupWord(String, int))`, `addNlpListener`, `askQuestion(String)`, `wakeup()`, `finishConversation()`, `toggleWakeup(boolean)`, `addOnConversationStatusChangedListener`. → "테미, 괜찮아" 해제에 사용 예정 (RobotController 추가는 다음 단계).
+- 음성 인식(ASR): `RobotController.askQuestion(prompt)`/`finishConversation()` + `Listener.onAsrResult(String)`·`onWakeup()`·`onConversationViewChanged(bool)`·`onConversationStatus(...)`로 감쌈. 화면은 `ai/VoiceInput`(상태 직접 관리, 15초 제한, temi 대화 막대가 결과 없이 닫히면 1.5초 뒤 실패, 취소 직후 3초 안 결과는 버림). **SDK 0.10.80에는 인식 언어 지정 API 없음 → 시스템 언어(temi는 ko-KR)를 따름.** 인식 원문은 로그 금지(글자 수만).
+  - 2026-12-01 temi 실기기 확인: askQuestion → 약 4~5초 뒤 onAsrResult(한국어) 옴. `onConversationStatusChanged`는 안 옴(문서: OVERRIDE_CONVERSATION_LAYER 선언 Kiosk 앱만) → 대신 `onConversationAttaches`(대화 막대 표시) 사용. **manifest `OVERRIDE_NLU` 없으면 temi 기본 NLU가 끼어들어 "…의 의미를 찾지 못했습니다"를 띄우고 "헤이 테미" 인식 결과가 앱에 안 옴 → 추가함**(앱이 Kiosk로 떠 있는 동안 temi 자체 대답 꺼짐). 선생님 AI에서 마이크 → "놀이방으로 가줘" → 이동 성공 확인.
+  - ⚠ **temi ASR은 클라우드**: 런처(com.roboteam.teamy.usa)에 Google Cloud Speech `StreamingRecognize` 클라이언트·Dialogflow·Azure TTS·Alexa AVS 포함, 기기 내 인식 엔진 없음. 듣기 시작 순간 Google(1e100.net) 연결, 안내 말할 때 Microsoft Azure 연결 관찰. SDK 문서·개인정보처리방침에는 언급 없음. 아이 목소리가 외부로 나가므로 친구 테미 음성 입력 사용은 팀 결정 필요(동의 / 아이 화면 음성 끄기 / OVERRIDE_STT + 자체 인식).
 - 기타 참고: `addOnUserInteractionChangedListener(boolean)`, `addOnDetectionDataChangedListener(DetectionData)`, `showAlertNotification`, `setKioskModeOn` 등.
 
 ### 모델 파일 (`*.task`, git 제외)

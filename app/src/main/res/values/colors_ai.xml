@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI 모드(선생님 AI · 친구 테미) 화면 색 -->
+<resources>
+    <color name="card_ai">#FFD1C4E9</color>
+    <color name="card_ai_teacher">#FFC5CAE9</color>
+    <color name="card_ai_child">#FFFFE0B2</color>
+    <color name="card_asr_test">#FFE0E0E0</color>
+
+    <color name="panel_line">#FFD5DCE6</color>
+    <color name="busy_bg">#FFFFF3E0</color>
+    <color name="question_bg">#FFFFF8E1</color>
+    <color name="question_line">#FFFFB300</color>
+    <color name="emergency_bg">#FFFFEBEE</color>
+
+    <!-- 친구 테미 얼굴 -->
+    <color name="face_bg">#FF5B4BC4</color>
+    <color name="face_eye">#FFFFFFFF</color>
+    <color name="face_pupil">#FF1F2D3D</color>
+    <color name="face_cheek">#55FF8A80</color>
+    <color name="bubble_bg">#FFFFFFFF</color>
+</resources>

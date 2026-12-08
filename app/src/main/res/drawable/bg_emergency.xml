@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 선생님 AI: 응급 안내 답변 상자 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/emergency_bg" />
+    <stroke android:width="2dp" android:color="@color/status_bad" />
+    <corners android:radius="16dp" />
+</shape>

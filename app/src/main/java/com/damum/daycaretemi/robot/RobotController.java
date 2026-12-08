@@ -59,6 +59,17 @@ public interface RobotController {
     /** {@link #approachPerson()} 중단 (로봇 정지). 다가가는 중이 아니면 아무것도 안 함 */
     void stopApproach();
 
+    /**
+     * 음성 인식(ASR): temi가 prompt를 말한 뒤 듣는다. 인식 결과는 {@link Listener#onAsrResult},
+     * 듣기·생각·말하기 상태는 {@link Listener#onConversationStatus}.
+     * 인식 언어는 temi 시스템 언어 설정을 따른다(SDK 0.10.80에는 언어 지정 API 없음).
+     * <p><b>개인정보:</b> 인식 결과(아이 발화일 수 있음)를 로그·파일에 남기지 않는다. 글자 수만.
+     */
+    void askQuestion(String prompt);
+
+    /** 듣기·대화 중단 ({@link #askQuestion} 취소) */
+    void finishConversation();
+
     /** 저장된 위치 목록 (temi 앱에서 저장한 이름, "home base" 포함) */
     List<String> getLocations();
 
@@ -99,6 +110,21 @@ public interface RobotController {
 
         /** {@link #approachPerson()} 진행 상태 */
         default void onApproachStatus(ApproachStatus status) {}
+
+        /** 음성 인식 결과 문장. 로그·파일에 원문을 남기지 말 것 */
+        default void onAsrResult(String text) {}
+
+        /**
+         * 음성 대화 상태 ({@link #askQuestion} 이후).
+         * SDK 문서상 OVERRIDE_CONVERSATION_LAYER를 선언한 Kiosk 앱만 받는다 → 오지 않을 수 있으니 화면 상태를 이것에 기대지 말 것
+         */
+        default void onConversationStatus(ConversationStatus status) {}
+
+        /** 호출어("헤이 테미")로 temi가 듣기 시작함 (이후 인식 결과는 {@link #onAsrResult}) */
+        default void onWakeup() {}
+
+        /** temi 대화 막대(듣기 화면)가 떴다(true)/닫혔다(false). 결과 없이 닫히면 듣기가 끝난 것(무음) */
+        default void onConversationViewChanged(boolean shown) {}
     }
 
     enum MoveStatus { START, CALCULATING, GOING, REPOSING, OBSTACLE, COMPLETE, ABORT }
@@ -107,4 +133,7 @@ public interface RobotController {
 
     /** 사람에게 다가가기: 찾는 중 → 다가가는 중 → 도착 / 장애물(계속 시도 중) / 놓침(끝남) */
     enum ApproachStatus { SEARCHING, APPROACHING, ARRIVED, OBSTACLE, LOST }
+
+    /** 음성 대화 상태: 대기 / 듣는 중 / 생각 중 / 말하는 중 */
+    enum ConversationStatus { IDLE, LISTENING, THINKING, SPEAKING }
 }

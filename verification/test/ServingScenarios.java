@@ -24,6 +24,8 @@ public final class ServingScenarios {
         public void stopMovement() { calls.add("stop"); }
         public void approachPerson() { calls.add("approach"); }
         public void stopApproach() { calls.add("stopApproach"); }
+        public void askQuestion(String prompt) {}
+        public void finishConversation() {}
         public List<String> getLocations() { return Collections.emptyList(); }
         public void requestDetectionPermission() {}
         public boolean isDetectionConfigured() { return true; }

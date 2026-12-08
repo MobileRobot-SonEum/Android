@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI 모드 화면 문구 -->
+<resources>
+    <string name="feature_ai">AI 모드</string>
+    <string name="ai_title">AI 모드</string>
+    <string name="ai_subtitle">누가 테미와 이야기할까요?</string>
+    <string name="ai_teacher">선생님 AI</string>
+    <string name="ai_child">친구 테미</string>
+    <string name="ai_asr_test">음성 인식 시험 (교사용)</string>
+    <string name="back">← 뒤로</string>
+    <string name="stop">■ 멈춤</string>
+
+    <!-- 선생님 AI -->
+    <string name="teacher_lock_title">선생님 확인</string>
+    <string name="teacher_lock_hint">PIN을 입력하세요</string>
+    <string name="teacher_unlock">확인</string>
+    <string name="teacher_input_label">지시하기</string>
+    <string name="teacher_input_hint">예: 식탁으로 가서 간식 시간이라고 말해 줘</string>
+    <string name="teacher_answer_hint">질문에 대한 답을 입력하세요</string>
+    <string name="teacher_send">보내기</string>
+    <string name="teacher_answer_send">답하기</string>
+    <string name="teacher_new_instruction">새 지시로</string>
+    <string name="teacher_suggestions">추천 지시</string>
+    <string name="teacher_progress">진행</string>
+    <string name="teacher_idle">지시를 보내면 여기에 진행 단계가 나와요.</string>
+    <string name="teacher_retry">다시 시도</string>
+
+    <!-- 친구 테미 -->
+    <string name="child_hint">테미에게 하고 싶은 말을 써 보세요</string>
+    <string name="child_send">말하기</string>
+    <string name="child_hello">안녕! 나는 테미야. 무엇이든 물어봐!</string>
+    <string name="child_thinking">생각 중</string>
+
+    <!-- 음성 입력 (선생님 AI · 친구 테미) -->
+    <string name="voice_mic">🎤 말하기</string>
+    <string name="voice_mic_listening">듣는 중… (누르면 취소)</string>
+    <string name="voice_cancel">취소</string>
+    <string name="voice_again">다시 말하기</string>
+    <string name="voice_keyboard">키보드로 입력</string>
+    <string name="voice_keyboard_hide">키보드 닫기</string>
+
+    <!-- 음성 인식 시험 -->
+    <string name="asr_title">음성 인식 시험</string>
+    <string name="asr_start">듣기 시작</string>
+    <string name="asr_stop">그만 듣기</string>
+    <string name="asr_note">temi가 "말씀해 주세요"라고 말한 뒤 듣습니다. 인식 언어는 temi 설정 언어를 따릅니다.\n결과는 이 화면에만 보이고 로그·파일에 남기지 않습니다.</string>
+</resources>

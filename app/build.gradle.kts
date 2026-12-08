@@ -33,6 +33,9 @@ android {
         buildConfigField("String", "AGENT_BASE_URL", localString("agent.baseUrl"))
         buildConfigField("String", "AGENT_API_KEY", localString("agent.apiKey"))
         buildConfigField("String", "TEMI_DEVICE_ID", localString("temi.deviceId"))
+        // temi 화면의 '선생님 AI'(AI 모드): temi_teacher 역할 키와 화면 잠금 PIN
+        buildConfigField("String", "AGENT_TEACHER_API_KEY", localString("agent.teacherApiKey"))
+        buildConfigField("String", "TEACHER_PIN", localString("ai.teacherPin"))
 
         // temi(RK3288)는 32비트 ARM만 지원
         ndk {

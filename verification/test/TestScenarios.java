@@ -31,6 +31,8 @@ public final class TestScenarios {
         void abort(){for(Listener li:new ArrayList<>(listeners))li.onGoToStatus(lastMove,MoveStatus.ABORT,"");}
         public void turnBy(int degrees){} public void tiltHead(int degrees){} public void stopMovement(){stops++;}
         public void approachPerson(){} public void stopApproach(){}
+        public void askQuestion(String prompt) {}
+        public void finishConversation() {}
         public List<String> getLocations(){return locations;}
         public void requestDetectionPermission(){detector=true; for(Listener l:listeners)l.onDetectionConfigurationChanged(true,detectionStatus());}
         public boolean isDetectionConfigured(){return detector;}

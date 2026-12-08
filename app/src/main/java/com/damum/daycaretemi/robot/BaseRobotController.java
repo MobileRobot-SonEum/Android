@@ -78,4 +78,20 @@ public abstract class BaseRobotController implements RobotController {
     protected void notifyPerson(boolean detected) {
         dispatch(l -> l.onPersonDetected(detected));
     }
+
+    protected void notifyAsr(String text) {
+        dispatch(l -> l.onAsrResult(text));
+    }
+
+    protected void notifyConversation(ConversationStatus status) {
+        dispatch(l -> l.onConversationStatus(status));
+    }
+
+    protected void notifyWakeup() {
+        dispatch(Listener::onWakeup);
+    }
+
+    protected void notifyConversationView(boolean shown) {
+        dispatch(l -> l.onConversationViewChanged(shown));
+    }
 }

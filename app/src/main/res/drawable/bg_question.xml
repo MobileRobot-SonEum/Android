@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 선생님 AI: 되묻기 질문 상자 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/question_bg" />
+    <stroke android:width="2dp" android:color="@color/question_line" />
+    <corners android:radius="16dp" />
+</shape>
