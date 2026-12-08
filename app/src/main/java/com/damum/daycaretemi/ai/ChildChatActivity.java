@@ -157,6 +157,11 @@ public final class ChildChatActivity extends AppCompatActivity {
         busyWatcher.detach();
         robot.removeListener(speechListener);
         voice.detach();
+        if (takeoverGuard.reclaimIfTakenOver(this)) {
+            // temi 런처가 음성 인식 직후 화면을 가림 → 보낸 말은 취소하지 않고 화면만 다시 앞으로
+            super.onStop();
+            return;
+        }
         cancelRequest();
         stopThinking();
         if (speaking != null) robot.cancelSpeech();
@@ -245,6 +250,8 @@ public final class ChildChatActivity extends AppCompatActivity {
         });
     }
 
+    private final VoiceTakeoverGuard takeoverGuard = new VoiceTakeoverGuard();
+
     private final VoiceInput.Callback voiceCallback = new VoiceInput.Callback() {
         @Override
         public void onVoiceState(VoiceInput.State st) {
@@ -254,6 +261,7 @@ public final class ChildChatActivity extends AppCompatActivity {
 
         @Override
         public void onVoiceResult(String text) {
+            takeoverGuard.mark();
             voiceRetried = false;
             send(text);   // 인식되면 바로 보낸다
         }

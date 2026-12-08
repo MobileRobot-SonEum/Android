@@ -117,6 +117,7 @@ public final class TeacherAgentActivity extends AppCompatActivity {
     private boolean started;
 
     private final Runnable relock = this::lock;
+    private final VoiceTakeoverGuard takeoverGuard = new VoiceTakeoverGuard();
     private final Runnable pollJobs = new Runnable() {
         @Override
         public void run() {
@@ -225,8 +226,13 @@ public final class TeacherAgentActivity extends AppCompatActivity {
         started = false;
         busyWatcher.detach();
         voice.detach();
-        clearHeard();
         main.removeCallbacks(pollJobs);
+        if (unlocked && takeoverGuard.reclaimIfTakenOver(this)) {
+            // temi 런처가 음성 인식 직후 화면을 가림 → 잠그지 않고, 들은 문장·자동 전송도 그대로 두고 돌아온다
+            super.onStop();
+            return;
+        }
+        clearHeard();
         lock();   // 다른 화면으로 가거나 화면이 꺼지면 다시 잠금
         super.onStop();
     }
@@ -435,6 +441,7 @@ public final class TeacherAgentActivity extends AppCompatActivity {
         public void onVoiceState(VoiceInput.State st) {
             switch (st) {
                 case LISTENING:
+                    takeoverGuard.mark();
                     btnMic.setText(R.string.voice_mic_listening);
                     voiceStatus.setText("🎤 듣는 중…");
                     break;
@@ -448,6 +455,7 @@ public final class TeacherAgentActivity extends AppCompatActivity {
 
         @Override
         public void onVoiceResult(String text) {
+            takeoverGuard.mark();
             if (!unlocked) return;
             voiceStatus.setText("");
             showHeard(text);
