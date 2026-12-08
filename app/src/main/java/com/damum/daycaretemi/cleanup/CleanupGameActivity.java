@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -19,28 +20,45 @@ import com.damum.daycaretemi.R;
 import com.damum.daycaretemi.robot.RobotController;
 
 /**
- * 회색 바닥의 정리 전후를 대략 비교하는 '장난감 구조대'.
+ * 한 번 촬영한 회색 바닥에서 눈에 띄는 물체가 남았는지 대략 확인하는 '장난감 구조대'.
  * AI 서버 없음. 로봇은 정지 상태에서만 촬영하며 아이 얼굴은 저장하지 않는다.
  */
 public final class CleanupGameActivity extends AppCompatActivity {
     private static final int CAMERA_REQUEST = 704;
-    private static final long AFTER_SPEECH_SETTLE_MS = 1900L;
+    // Robot head angle: negative degrees means looking down on temi.
+    private static final int DEFAULT_HEAD_ANGLE = -20;
+    private static final int MIN_HEAD_ANGLE = -25;
+    private static final int MAX_HEAD_ANGLE = -10;
+    private static final int HEAD_STEP = 5;
+    private static final long HEAD_SETTLE_MS = 1500L;
+    // 짧은 프레임 수집으로 현재 바닥 상태만 추정한다. 사전 사진은 받지 않는다.
+    private static final long FIRST_CAPTURE_CHECK_MS = 650L;
+    private static final long CAPTURE_RETRY_MS = 180L;
+    private static final long CAPTURE_MAX_WAIT_MS = 2700L;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final CleanupGameEngine game = new CleanupGameEngine();
 
     private RobotController robot;
     private CleanupCamera camera;
-    private TextView instruction, cameraStatus, progressText, roomInfo, deviceInfo;
+    private TextView instruction, cameraStatus, progressText, roomInfo, deviceInfo, headAngleText;
     private ProgressBar progress;
-    private Button primary, manual, switchCamera, restart, exit;
+    private Button primary, manual, switchCamera, restart, exit, headDown, headUp;
     private boolean busy = false;
     private boolean active = false;
     private Runnable speechFinished;
     private String expectedSpeech;
     private long speechSequence = 0;
     private String note = "";
+    private int headAngle = DEFAULT_HEAD_ANGLE;
+    private boolean headCommanded = false;
+    private long headSettlesAtMs = 0L;
+    private long captureSequence = 0L;
 
     private final RobotController.Listener robotListener = new RobotController.Listener() {
+        @Override public void onReadyChanged(boolean ready) {
+            if (ready && active && !headCommanded) applyHeadAngle();
+            refresh();
+        }
         @Override public void onSpeechStatus(String text, RobotController.SpeechStatus status) {
             if (expectedSpeech != null && expectedSpeech.equals(text)
                     && status != RobotController.SpeechStatus.STARTED) {
@@ -61,6 +79,9 @@ public final class CleanupGameActivity extends AppCompatActivity {
         deviceInfo.setText("기기: " + Build.MODEL + " · Android " + Build.VERSION.RELEASE
                 + " (API " + Build.VERSION.SDK_INT + ")");
         cameraStatus = findViewById(R.id.cleanup_camera_status);
+        headAngleText = findViewById(R.id.cleanup_head_angle);
+        headDown = findViewById(R.id.cleanup_head_down);
+        headUp = findViewById(R.id.cleanup_head_up);
         progressText = findViewById(R.id.cleanup_progress_text);
         progress = findViewById(R.id.cleanup_progress);
         primary = findViewById(R.id.cleanup_primary);
@@ -70,37 +91,42 @@ public final class CleanupGameActivity extends AppCompatActivity {
         exit = findViewById(R.id.cleanup_exit);
         TextureView preview = findViewById(R.id.cleanup_camera_preview);
         camera = new CleanupCamera(this, preview, (ready, reason) -> {
-            if (ready && game.getStage() != CleanupGameEngine.Stage.EMPTY_REFERENCE
-                    && !game.isManualMode() && !camera.hasEmptyReference()) {
-                game.restartCalibration();
-                note = "카메라가 다시 연결되어 빈 바닥부터 새로 촬영해요.";
-            }
-            cameraStatus.setText(reason + (ready ? " · 회색 바닥 정리 구역을 중앙에 맞춰주세요" : " · 수동 완료 가능"));
+            cameraStatus.setText(reason + (ready
+                    ? " · 회색 바닥이 네모 안에 보이도록 맞춰주세요"
+                    : " · 재시도하거나 선생님이 수동 완료 가능"));
             refresh();
         });
+        headDown.setOnClickListener(v -> adjustHeadAngle(-HEAD_STEP));
+        headUp.setOnClickListener(v -> adjustHeadAngle(HEAD_STEP));
         primary.setOnClickListener(v -> {
             if (game.getStage() == CleanupGameEngine.Stage.DONE
                     || game.getStage() == CleanupGameEngine.Stage.MANUAL_DONE) {
-                game.againWithSameCameraPosition();
-                note = "카메라 위치를 바꾸지 말고 블록을 다시 펼쳐 촬영해주세요.";
+                cancelSpeech();
+                game.restart();
+                note = "다음 구조 미션을 시작해보자!";
+                refresh();
+            } else if (game.getStage() == CleanupGameEngine.Stage.READY) {
+                if (game.begin()) {
+                    note = "장난감을 바구니로 옮긴 후 정리 상태를 확인해주세요.";
+                    speakOneWay("큰일 났어! 장난감 블록 친구들이 집을 잃고 울고 있어! 친구들, 너희들의 도움이 필요해! 블록들을 바구니로 데려다줄래?");
+                }
                 refresh();
             } else {
                 startCapture();
             }
         });
         manual.setOnClickListener(v -> {
-            final boolean startingManual = game.getStage() == CleanupGameEngine.Stage.EMPTY_REFERENCE
-                    || game.getStage() == CleanupGameEngine.Stage.TOYS_REFERENCE;
+            final boolean startingManual = game.getStage() == CleanupGameEngine.Stage.READY;
             new AlertDialog.Builder(this)
-                    .setTitle(startingManual ? "카메라 없는 게임" : "선생님 확인")
+                    .setTitle(startingManual ? "카메라 없이 시작" : "선생님 확인")
                     .setMessage(startingManual
-                            ? "카메라 점수 없이 장난감을 정리하는 게임을 시작할까요? 정리 후 선생님이 완료 버튼을 누릅니다."
-                            : "정리를 직접 확인하고 게임을 완료할까요? 카메라 점수는 기록되지 않습니다.")
+                            ? "카메라 없이 놀이를 진행할까요? 완료할 때 선생님이 확인해주세요."
+                            : "정리를 직접 확인하고 완료할까요? 카메라 점수는 기록되지 않습니다.")
                     .setPositiveButton(startingManual ? "게임 시작" : "완료", (d, which) -> {
                         cancelSpeech();
                         if (startingManual) {
                             game.startManualMode();
-                            note = "카메라 없이 진행 중. 정리 후 선생님이 완료를 눌러주세요.";
+                            note = "카메라 없이 진행 중. 정리 후 선생님이 완료 버튼을 눌러주세요.";
                             speakOneWay("큰일 났어! 장난감 블록 친구들이 집을 잃고 울고 있어! 너희들의 도움이 필요해! 블록을 바구니로 데려다줄래?");
                         } else if (game.finishManually()) {
                             note = "선생님이 직접 확인하여 완료했어요.";
@@ -113,24 +139,23 @@ public final class CleanupGameActivity extends AppCompatActivity {
         switchCamera.setOnClickListener(v -> {
             cancelSpeech();
             camera.nextCamera();
-            game.restartCalibration();
-            note = "카메라를 변경했으니 빈 회색 바닥부터 다시 촬영해주세요.";
+            note = "카메라를 변경했어요. 회색 바닥을 네모 안에 맞춰주세요.";
             refresh();
         });
         restart.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("처음부터 다시 시작")
-                .setMessage("빈 바닥 촬영부터 다시 진행할까요?")
+                .setMessage("게임을 처음부터 다시 시작할까요?")
                 .setPositiveButton("다시 시작", (d, which) -> {
                     cancelSpeech();
-                    game.restartCalibration();
-                    camera.resetCalibration();
-                    note = "블록 없는 회색 바닥을 먼저 촬영해주세요.";
+                    game.restart();
+                    camera.clearSamples();
+                    note = "준비됐으면 게임 시작을 눌러주세요.";
                     refresh();
                 })
                 .setNegativeButton("취소", null).show());
         exit.setOnClickListener(v -> finish());
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
-        note = "처음에는 블록 없는 회색 바닥 정리 구역을 보여주세요.";
+        note = "바닥 촬영 준비는 필요 없어요. 곧바로 게임을 시작해 주세요.";
         refresh();
     }
 
@@ -139,7 +164,10 @@ public final class CleanupGameActivity extends AppCompatActivity {
         active = true;
         robot.addListener(robotListener);
         // 정리 게임 중에는 로봇이 움직이지 않도록 보수적으로 처리.
-        if (robot.isReady()) robot.stopMovement();
+        if (robot.isReady()) {
+            robot.stopMovement();
+            applyHeadAngle();
+        }
     }
 
     @Override protected void onResume() {
@@ -171,6 +199,9 @@ public final class CleanupGameActivity extends AppCompatActivity {
 
     @Override protected void onStop() {
         active = false;
+        // Release the head angle when leaving this activity; other temi tasks may use it.
+        if (headCommanded && robot.isReady()) robot.tiltHead(0);
+        headCommanded = false;
         robot.removeListener(robotListener);
         super.onStop();
     }
@@ -181,92 +212,101 @@ public final class CleanupGameActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
+    /** 카메라 미리보기에 정리 구역이 잘 들어오도록 자동으로 고개를 내린다. */
+    private void applyHeadAngle() {
+        if (!active || !robot.isReady()) return;
+        headCommanded = true;
+        headSettlesAtMs = SystemClock.elapsedRealtime() + HEAD_SETTLE_MS;
+        camera.clearSamples();
+        robot.tiltHead(headAngle);
+        note = "촬영 구역을 바라보도록 고개를 조절하고 있어요.";
+        handler.postDelayed(() -> { if (active) refresh(); }, HEAD_SETTLE_MS + 100L);
+        refresh();
+    }
+
+    private void adjustHeadAngle(int delta) {
+        if (busy || !robot.isReady()) return;
+        int next = Math.max(MIN_HEAD_ANGLE, Math.min(MAX_HEAD_ANGLE, headAngle + delta));
+        if (next == headAngle) return;
+        headAngle = next;
+        // 사전 기준 사진은 없으므로 각도를 바꾸더라도 게임 진행 상태를 초기화하지 않는다.
+        camera.clearSamples();
+        applyHeadAngle();
+        note = "고개 각도를 변경했어요. 정리 구역이 화면 네모 안에 보이는지 확인해주세요.";
+        refresh();
+    }
+
     private void startCapture() {
-        if (busy) return;
+        if (busy || game.getStage() != CleanupGameEngine.Stage.CLEANING) return;
         if (game.isManualMode()) {
-            note = "수동 진행 모드입니다. 선생님이 완료 버튼으로 확인해주세요.";
+            note = "수동 진행 중입니다. 선생님이 완료 버튼으로 확인해주세요.";
             refresh();
             return;
         }
         if (!camera.isReady()) {
-            note = "카메라가 아직 연결되지 않았어요. 카메라 전환·권한을 확인하거나 수동 완료해주세요.";
+            note = "카메라가 연결되지 않았어요. 다시 연결하거나 수동 완료해주세요.";
             refresh();
             return;
         }
-        String msg;
-        switch (game.getStage()) {
-            case EMPTY_REFERENCE:
-                msg = "친구들, 블록이 없는 바닥을 먼저 보여줄래? 이 모습을 기억할게!";
-                break;
-            case TOYS_REFERENCE:
-                msg = "블록 친구들을 바닥에 놓았니? 정리 전 모습을 살펴볼게!";
-                break;
-            case CLEANING:
-                msg = "친구들이 모두 집으로 돌아갔는지 확인할게! 내가 잘 확인할 수 있도록 모두 장난감 세상에서 벗어나 줄래?";
-                break;
-            default: return;
+        if (SystemClock.elapsedRealtime() < headSettlesAtMs) {
+            note = "테미가 고개를 내리고 있어요. 잠시 뒤 다시 눌러주세요.";
+            refresh();
+            return;
         }
         busy = true;
-        note = "촬영 준비 중... 잠깐 움직이지 말아주세요.";
+        final CleanupGameEngine.Stage stage = game.getStage();
+        long seq = ++captureSequence;
+        note = "정리 구역을 확인할게요. 장난감 세상에서 잠깐 벗어나주세요!";
         refresh();
-        speakThen(msg, () -> {
-            // 촬영 안내 전부터 쌓여 있던 프레임은 버리고, 안내가 끝난 뒤 새 화면만 검사한다.
-            camera.clearSamples();
-            handler.postDelayed(() -> {
-            if (!active) return;
-            if (game.getStage() == CleanupGameEngine.Stage.EMPTY_REFERENCE) {
-                if (camera.captureEmptyReference()) finishCapture(1f);
-                else finishCapture(-1f);
-            } else {
-                finishCapture(camera.stableCoverage());
-            }
-            }, AFTER_SPEECH_SETTLE_MS);
-        });
+        // 첫 촬영에서만 전체 문장을 사용한다. 재확인 때는 짧게 안내해 시연을 매끄럽게 한다.
+        String line = game.getAttempts() == 0
+                ? "친구들이 모두 집으로 돌아갔는지 확인할게! 내가 잘 확인할 수 있도록 모두 장난감 세상에서 벗어나 줄래?"
+                : "블록 친구들이 모두 돌아왔는지 다시 확인할게! 잠깐 뒤로 물러나 줘!";
+        speakThen(line, () -> handler.postDelayed(() -> beginFrameCollection(seq, stage), 900L));
     }
 
-    private void finishCapture(float fraction) {
+    private void beginFrameCollection(long seq, CleanupGameEngine.Stage stage) {
+        if (!active || seq != captureSequence || game.getStage() != stage) return;
+        camera.clearSamples();
+        final long started = SystemClock.elapsedRealtime();
+        handler.postDelayed(() -> checkCapturedFrames(seq, stage, started), FIRST_CAPTURE_CHECK_MS);
+    }
+
+    /** Retry briefly while the preview gathers four fresh frames, never wait indefinitely. */
+    private void checkCapturedFrames(long seq, CleanupGameEngine.Stage stage, long started) {
+        if (!active || seq != captureSequence || game.getStage() != stage) return;
+        float fraction = camera.isReady() ? camera.stableFloorVisibleFraction() : -1f;
+        if (fraction < 0f && camera.isReady()
+                && SystemClock.elapsedRealtime() - started < CAPTURE_MAX_WAIT_MS) {
+            handler.postDelayed(() -> checkCapturedFrames(seq, stage, started), CAPTURE_RETRY_MS);
+            return;
+        }
+        finishCapture(fraction);
+    }
+
+    private void finishCapture(float floorVisibleFraction) {
         busy = false;
-        if (fraction < 0f) {
-            note = "영상이 흔들리거나 조명이 크게 변했어요. 같은 위치에서 다시 촬영해주세요.";
+        if (floorVisibleFraction < 0f) {
+            note = "바닥과 물체를 구별하기 어려워요. 네모 안에 회색 바닥을 맞추고 다시 확인해주세요.";
             refresh();
             return;
         }
-        if (game.getStage() == CleanupGameEngine.Stage.EMPTY_REFERENCE) {
-            if (game.setEmptyReference(fraction)) {
-                note = "빈 회색 바닥 기준 저장 완료! 이제 블록을 정리 구역에 놓아주세요.";
-                busy = true;
-                speakThen("좋아! 이제 장난감 블록 친구들을 바닥 정리 구역에 모아줄래?",
-                        () -> { busy = false; refresh(); });
-            } else {
-                note = "빈 바닥 촬영이 불안정해요. 아이들이 잠시 비켜준 뒤 다시 촬영해요.";
-            }
-        } else if (game.getStage() == CleanupGameEngine.Stage.TOYS_REFERENCE) {
-            if (game.setToysReference(fraction)) {
-                note = "정리 전 모습 저장 완료. 이제 장난감을 바구니로 옮겨주세요!";
-                busy = true;
-                speakThen("큰일 났어! 장난감 블록 친구들이 집을 잃고 울고 있어! 친구들, 너희들의 도움이 필요해! 블록들을 바구니로 데려다줄래?",
-                        () -> { busy = false; refresh(); });
-            } else {
-                note = "정리 전후 차이가 작아요. 정리 구역에 블록을 더 펼치거나 카메라 방향을 확인해주세요.";
-            }
-        } else if (game.getStage() == CleanupGameEngine.Stage.CLEANING) {
-            CleanupGameEngine.Verdict verdict = game.evaluate(fraction);
-            if (verdict == CleanupGameEngine.Verdict.COMPLETE) {
-                note = "미션 성공! 블록 친구들이 집으로 돌아왔어요!";
-                busy = true;
-                speakThen("와! 블록 친구들이 무사히 집으로 돌아왔어! 모두 고마워! 장난감 구조대 대성공!",
-                        () -> { busy = false; refresh(); });
-            } else if (verdict == CleanupGameEngine.Verdict.INCOMPLETE) {
-                note = "아직 조금 남았어요. 블록 친구들이 바구니에 들어가도록 더 도와주세요.";
-                busy = true;
-                final int attempt = game.getAttempts();
-                String msg = attempt % 2 == 1
-                        ? "어어, 블록 친구들이 아직 집을 못 찾아서 울고 있어! 너희들의 도움이 더 필요해! 조금만 더 도와줄래?"
-                        : "우와, 많이 깨끗해졌네! 그런데 몇몇 블록 친구들은 아직 밖에 있대. 모두 집으로 데려다주자!";
-                speakThen(msg, () -> { busy = false; refresh(); });
-            } else {
-                note = "촬영 기준이 달라졌어요. 로봇 위치와 조명을 확인하고 재촬영해주세요.";
-            }
+        CleanupGameEngine.Verdict verdict = game.evaluate(floorVisibleFraction);
+        if (verdict == CleanupGameEngine.Verdict.COMPLETE) {
+            note = "미션 성공! 블록 친구들이 집으로 돌아왔어요!";
+            busy = true;
+            speakThen("와! 블록 친구들이 무사히 집으로 돌아왔어! 모두 고마워! 장난감 구조대 대성공!",
+                    () -> { busy = false; refresh(); });
+        } else if (verdict == CleanupGameEngine.Verdict.INCOMPLETE) {
+            note = "회색 바닥과 다른 물체가 아직 보여요. 조금 더 정리해 볼까요?";
+            busy = true;
+            int attempt = game.getAttempts();
+            String msg = attempt % 2 == 1
+                    ? "어어, 블록 친구들이 아직 집을 못 찾아서 울고 있어! 너희들의 도움이 더 필요해! 조금만 더 도와줄래?"
+                    : "우와, 많이 깨끗해졌네! 그런데 몇몇 블록 친구들은 아직 밖에 있대. 모두 집으로 데려다주자!";
+            speakThen(msg, () -> { busy = false; refresh(); });
+        } else {
+            note = "카메라 판정이 불안정해요. 잠깐 뒤에 다시 확인해주세요.";
         }
         refresh();
     }
@@ -275,9 +315,10 @@ public final class CleanupGameActivity extends AppCompatActivity {
         if (robot.isReady()) robot.speak(text);
     }
 
-    /** 완료 콜백을 우선 사용하고, 누락 시 최대 9초 후 다음 단계 진행. */
+    /** Wait for a TTS completion event; a bounded timeout prevents deadlocks. */
     private void speakThen(String text, Runnable after) {
-        cancelSpeech();
+        // Replace a previous speech waiter without resetting the capture's busy flag.
+        // Old TTS timeout callbacks are harmless because speechSequence changes.
         speechSequence++;
         long id = speechSequence;
         expectedSpeech = text;
@@ -301,6 +342,7 @@ public final class CleanupGameActivity extends AppCompatActivity {
 
     private void cancelSpeech() {
         speechSequence++;
+        captureSequence++; // invalidate any pending frame-capture callback
         speechFinished = null;
         expectedSpeech = null;
         busy = false;
@@ -308,40 +350,35 @@ public final class CleanupGameActivity extends AppCompatActivity {
     }
 
     private void refresh() {
-        CleanupGameEngine.Stage s = game.getStage();
-        String prompt;
-        switch (s) {
-            case EMPTY_REFERENCE:
-                prompt = "① 블록이 없는 회색 바닥을 중앙에 보여주세요. " + note;
-                primary.setText("빈 바닥 촬영");
-                break;
-            case TOYS_REFERENCE:
-                prompt = "② 블록을 회색 바닥 정리 구역에 놓아주세요. " + note;
-                primary.setText("정리 전 촬영");
-                break;
-            case CLEANING:
-                prompt = "③ 블록을 바구니에 정리한 뒤 확인해주세요. " + note;
-                primary.setText(game.isManualMode() ? "카메라 측정 없음" : "정리 상태 확인");
-                break;
-            default:
-                prompt = "④ 장난감 구조대 미션 완료! " + note;
-                primary.setText("한 번 더 하기");
+        CleanupGameEngine.Stage stage = game.getStage();
+        boolean done = stage == CleanupGameEngine.Stage.DONE || stage == CleanupGameEngine.Stage.MANUAL_DONE;
+        if (stage == CleanupGameEngine.Stage.READY) {
+            primary.setText("게임 시작!");
+            instruction.setText("장난감 블록 친구들을 구조하러 가요! 시작 전 사진은 필요 없어요. " + note);
+        } else if (stage == CleanupGameEngine.Stage.CLEANING) {
+            primary.setText(game.isManualMode() ? "선생님 확인을 기다려요" : "정리 상태 확인");
+            instruction.setText("장난감을 바구니로 정리한 뒤 버튼을 눌러주세요. " + note);
+        } else {
+            primary.setText("한 번 더 하기");
+            instruction.setText("장난감 구조대 미션 완료! " + note);
         }
-        instruction.setText(prompt);
-        int value = game.getLastProgress();
+        int value = game.getLastFloorVisiblePercent();
         progress.setProgress(Math.max(0, value));
-        if (value >= 0 && s != CleanupGameEngine.Stage.MANUAL_DONE) {
-            progressText.setText("정리 진행률(추정): " + value + "% · 촬영 " + game.getAttempts() + "회");
-        } else if (s == CleanupGameEngine.Stage.MANUAL_DONE) {
+        if (value >= 0 && stage != CleanupGameEngine.Stage.MANUAL_DONE) {
+            progressText.setText("바닥이 드러난 정도(추정): " + value + "% · 검사 " + game.getAttempts() + "회");
+        } else if (stage == CleanupGameEngine.Stage.MANUAL_DONE) {
             progressText.setText("선생님 수동 확인 완료 · 카메라 점수 없음");
         } else {
-            progressText.setText("정리 진행률: 아직 측정 전");
+            progressText.setText("바닥 상태: 아직 확인 전 (사진 준비 불필요)");
         }
-        boolean done = s == CleanupGameEngine.Stage.DONE || s == CleanupGameEngine.Stage.MANUAL_DONE;
-        primary.setEnabled(!busy && (done || (camera.isReady() && !game.isManualMode())));
+        boolean headMoving = SystemClock.elapsedRealtime() < headSettlesAtMs;
+        primary.setEnabled(!busy && (done || stage == CleanupGameEngine.Stage.READY
+                || (!headMoving && camera.isReady() && !game.isManualMode())));
+        headAngleText.setText("카메라 고개 각도: " + headAngle + "° (아래 방향은 음수)");
+        headDown.setEnabled(!busy && robot.isReady() && headAngle > MIN_HEAD_ANGLE);
+        headUp.setEnabled(!busy && robot.isReady() && headAngle < MAX_HEAD_ANGLE);
         manual.setEnabled(!busy && !done);
-        manual.setText((s == CleanupGameEngine.Stage.EMPTY_REFERENCE || s == CleanupGameEngine.Stage.TOYS_REFERENCE)
-                ? "수동으로 진행" : "수동 완료");
+        manual.setText(stage == CleanupGameEngine.Stage.READY ? "카메라 없이 시작" : "수동 완료");
         switchCamera.setEnabled(!busy && camera.getCameraCount() > 1);
         restart.setEnabled(!busy);
         exit.setEnabled(true);

@@ -21,7 +21,7 @@ javac -encoding UTF-8 -d "$ROOT/classes" \
   "$PKG"/ai/TeacherStep.java \
   "$PKG"/ai/TeacherSteps.java \
   "$PKG"/cleanup/CleanupGameEngine.java \
-  "$PKG"/cleanup/FloorDifferenceAnalyzer.java \
+  "$PKG"/cleanup/FloorAnomalyAnalyzer.java \
   "$PKG"/cleanup/CleanupAreaConfig.java \
   "$ROOT"/test/CleanupGameScenarios.java \
   "$ROOT"/test/TestScenarios.java \

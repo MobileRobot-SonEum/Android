@@ -60,6 +60,31 @@
             android:layout_height="match_parent" />
     </FrameLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/cleanup_head_angle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="카메라 고개 각도: -20°"
+            android:textSize="13sp"
+            android:textColor="#254C63" />
+        <Button
+            android:id="@+id/cleanup_head_down"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="고개 아래" />
+        <Button
+            android:id="@+id/cleanup_head_up"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="고개 위" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/cleanup_device_info"
         android:layout_width="match_parent"
@@ -91,7 +116,7 @@
         android:id="@+id/cleanup_progress_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="정리 진행률: 아직 측정 전"
+        android:text="바닥 상태: 아직 확인 전"
         android:textSize="15sp"
         android:textColor="#193B60"
         android:paddingTop="5dp"
@@ -106,7 +131,7 @@
             android:layout_width="0dp"
             android:layout_weight="2"
             android:layout_height="wrap_content"
-            android:text="빈 바닥 확인" />
+            android:text="게임 시작!" />
         <Button
             android:id="@+id/cleanup_manual"
             android:layout_width="0dp"

@@ -10,11 +10,10 @@ import android.view.TextureView;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * 구형 temi(Android 6 포함)를 고려한 Camera1 구현.
+ * temi Android 11에서도 실기기 검증이 필요한 Camera1 구현.
  * 카메라 접근 가능 여부는 반드시 실기기에서 검증해야 한다.
  * 프레임은 파일이나 서버에 저장/전송하지 않는다.
  */
@@ -25,7 +24,7 @@ public final class CleanupCamera implements TextureView.SurfaceTextureListener {
     }
 
     private static final int MAX_SAMPLES = 12;
-    private static final long SAMPLE_INTERVAL_MS = 180;
+    private static final long SAMPLE_INTERVAL_MS = 120;
     private static final long FRESH_MS = 2300;
 
     private final Activity activity;
@@ -36,12 +35,12 @@ public final class CleanupCamera implements TextureView.SurfaceTextureListener {
     private boolean allowed = false;
     private long lastSampleMs = 0L;
     private final ArrayDeque<TimedSample> samples = new ArrayDeque<>();
-    private FloorDifferenceAnalyzer.Frame emptyReference;
+    
 
     private static final class TimedSample {
         final long time;
-        final FloorDifferenceAnalyzer.Frame frame;
-        TimedSample(long time, FloorDifferenceAnalyzer.Frame frame) { this.time = time; this.frame = frame; }
+        final FloorAnomalyAnalyzer.Frame frame;
+        TimedSample(long time, FloorAnomalyAnalyzer.Frame frame) { this.time = time; this.frame = frame; }
     }
 
     public CleanupCamera(Activity activity, TextureView preview, Listener listener) {
@@ -100,7 +99,7 @@ public final class CleanupCamera implements TextureView.SurfaceTextureListener {
                 long t = SystemClock.elapsedRealtime();
                 if (t - lastSampleMs < SAMPLE_INTERVAL_MS) return;
                 lastSampleMs = t;
-                FloorDifferenceAnalyzer.Frame frame = FloorDifferenceAnalyzer.fromNv21(
+                FloorAnomalyAnalyzer.Frame frame = FloorAnomalyAnalyzer.fromNv21(
                         data, actual.width, actual.height);
                 if (frame == null) return;
                 synchronized (CleanupCamera.this) {
@@ -116,36 +115,15 @@ public final class CleanupCamera implements TextureView.SurfaceTextureListener {
         }
     }
 
-    /** Save a clean, still gray floor background from several fresh camera frames. */
-    public synchronized boolean captureEmptyReference() {
-        List<FloorDifferenceAnalyzer.Frame> frames = freshFrames();
-        FloorDifferenceAnalyzer.Frame ref = FloorDifferenceAnalyzer.reference(frames);
-        if (ref == null) return false;
-        emptyReference = ref;
-        return true;
+    /** No before-photo / calibration. One short fresh-camera burst estimates the floor scene. */
+    public synchronized float stableFloorVisibleFraction() {
+        if (camera == null) return -1f;
+        return FloorAnomalyAnalyzer.stableVisibleFloorFraction(freshFrames());
     }
 
-    public synchronized boolean hasEmptyReference() { return emptyReference != null; }
-
-    /** Return visible empty-floor fraction. Negative value means unreliable frame. */
-    public synchronized float stableCoverage() {
-        if (camera == null || emptyReference == null) return -1f;
-        List<FloorDifferenceAnalyzer.Frame> frames = freshFrames();
-        if (frames.size() < 4) return -1f;
-        List<Float> values = new ArrayList<>();
-        for (FloorDifferenceAnalyzer.Frame frame : frames) {
-            float fraction = FloorDifferenceAnalyzer.visibleFloorFraction(emptyReference, frame);
-            if (fraction < 0f) return -1f;
-            values.add(fraction);
-        }
-        Collections.sort(values);
-        if (values.get(values.size() - 1) - values.get(0) > .14f) return -1f;
-        return values.get(values.size() / 2);
-    }
-
-    private List<FloorDifferenceAnalyzer.Frame> freshFrames() {
+    private List<FloorAnomalyAnalyzer.Frame> freshFrames() {
         long now = SystemClock.elapsedRealtime();
-        List<FloorDifferenceAnalyzer.Frame> result = new ArrayList<>();
+        List<FloorAnomalyAnalyzer.Frame> result = new ArrayList<>();
         for (TimedSample s : samples) {
             if (now - s.time <= FRESH_MS) result.add(s.frame);
         }
@@ -158,7 +136,6 @@ public final class CleanupCamera implements TextureView.SurfaceTextureListener {
     }
 
     public synchronized void resetCalibration() {
-        emptyReference = null;
         clearSamples();
     }
 

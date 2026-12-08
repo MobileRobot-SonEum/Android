@@ -101,8 +101,8 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
         safety/EmergencyMonitor.java   응급 이벤트를 앱 전체에서 항상 받는 곳 (DaycareApp이 start). 대응 규칙은 기능 5 담당이 채움
         play/MemoryGameActivity.java   기억·이야기 놀이 화면 (5문제, 오프라인, 로봇 이동 없음, temi 연결 시 음성 안내)
         play/MemoryGame.java, OfflineMemoryPlanner.java, PlaySupportCoach.java   게임 규칙 (Android 없음 → verification/에서 테스트)
-        cleanup/CleanupGameActivity.java  장난감 구조대: 회색 바닥 정리 전후를 카메라(Camera1 NV21)로 대략 비교 (오프라인, 로봇 이동 없음, 영상 저장·전송 안 함)
-        cleanup/CleanupGameEngine.java, FloorDifferenceAnalyzer.java, CleanupAreaConfig.java   규칙·바닥 비교 (Android 없음 → verification/에서 테스트). CleanupCamera·CleanupFocusView는 화면용
+        cleanup/CleanupGameActivity.java  장난감 구조대: 사전 촬영 없이 "정리 상태 확인" 때 현재 화면 한 번만 분석 → 회색 바닥이 드러난 정도(추정) 75% 이상이면 성공. 화면에서 고개를 -20°(−25~−10°)로 내리고 나갈 때 0°로 복원. Camera1 NV21, 오프라인, 로봇 이동 없음, 영상 저장·전송 안 함
+        cleanup/CleanupGameEngine.java, FloorAnomalyAnalyzer.java, CleanupAreaConfig.java   규칙·바닥 비교 (Android 없음 → verification/에서 테스트). CleanupCamera·CleanupFocusView는 화면용
         game/HideAndSeekGame.java      숨바꼭질 상태 머신 (Android UI 없음 → verification/에서 테스트)
         game/HideAndSeekActivity.java  숨바꼭질 화면 (layout/activity_hide_and_seek.xml)
         robot/RobotController.java     로봇 제어 인터페이스 (팀 공통)
