@@ -26,6 +26,16 @@ public final class TeacherStep {
     /** 로봇 작업이 실패했을 때 temi가 보낸 이유 (있으면) */
     public String jobMessage;
 
+    // 배식처럼 오래 걸리는 작업의 중간 상태 (/robot/jobs의 progress) — 메인 스레드에서만 바꿈
+    /** waiting_confirm / serving / null */
+    public String progressStatus;
+    /** 지금 식탁 번호(0부터)·식탁 수. 모르면 -1 */
+    public int progressIndex = -1, progressTables = -1;
+    /** 받은 수·전체 인원 (progress 또는 결과). 모르면 -1 */
+    public int servedTotal = -1, totalCount = -1;
+    /** 결과: 건너뛴 식탁 이름들 (", "로 이음). 없으면 null */
+    public String skippedTables;
+
     public TeacherStep(String name, Map<String, String> args, boolean ok, String error, String jobId) {
         this.name = name == null ? "" : name;
         this.args = args == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(args));

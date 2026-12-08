@@ -17,9 +17,10 @@ public final class TeacherSteps {
             case "stop": return "멈추기";
             case "start_game": return "게임 시작: " + s.arg("name");
             case "start_delivery": {
-                String kind = "snack".equals(s.arg("kind")) ? "간식" : "meal".equals(s.arg("kind")) ? "식사" : "배부";
-                String targets = s.arg("targets");
-                return kind + " 나눠 주기 시작" + (targets.isEmpty() ? "" : " (" + targets + ")");
+                String kind = "snack".equals(s.arg("kind")) ? "간식" : "meal".equals(s.arg("kind")) ? "식판" : "배식";
+                String who = !s.arg("tables").isEmpty() ? s.arg("tables")
+                        : !s.arg("count").isEmpty() ? "총 " + s.arg("count") + "명" : s.arg("targets");
+                return kind + " 배식 준비" + (who.isEmpty() ? "" : " (" + who + ")");
             }
             case "get_child_info": return "원아 정보 확인: " + s.arg("name");
             case "get_events": return "기록 확인";
@@ -35,6 +36,7 @@ public final class TeacherSteps {
         if (!s.ok) return "실패 — " + shorten(s.error == null ? "" : s.error, 80);
         if ("draft_parent_message".equals(s.name)) return "교사 앱 승인 대기";
         if ("draft_incident_report".equals(s.name)) return "초안 저장 (교사 앱에서 확인)";
+        if (s.jobId != null && "start_delivery".equals(s.name)) return deliveryStatus(s);
         if (s.jobId != null) {
             String label = jobStatusLabel(s.name, s.jobStatus);
             if (("failed".equals(s.jobStatus) || "rejected".equals(s.jobStatus))
@@ -52,6 +54,10 @@ public final class TeacherSteps {
      */
     public static String resultLine(TeacherStep s) {
         if (s.jobId == null || !isJobFinal(s.jobStatus)) return null;
+        if ("completed".equals(s.jobStatus) && "start_delivery".equals(s.name)) {
+            return "배식 완료" + (s.servedTotal >= 0 && s.totalCount >= 0 ? " " + s.servedTotal + " / " + s.totalCount + "명" : "")
+                    + (s.skippedTables == null || s.skippedTables.isEmpty() ? "" : " (건너뛴 식탁: " + s.skippedTables + ")");
+        }
         if ("completed".equals(s.jobStatus)) {
             switch (s.name) {
                 case "go_to": return s.arg("location") + " 도착";
@@ -61,6 +67,27 @@ public final class TeacherSteps {
             }
         }
         return describe(s) + " — " + status(s);
+    }
+
+    /** 배식 작업: 확인 대기 → 배식 중(식탁 n/N) → 완료 / 취소·실패 */
+    static String deliveryStatus(TeacherStep s) {
+        String st = s.jobStatus;
+        if ("sent".equals(st) || st == null) return "temi에 보내는 중…";
+        if ("acked".equals(st)) {
+            if ("serving".equals(s.progressStatus)) {
+                String table = s.progressIndex >= 0 && s.progressTables > 0
+                        ? "식탁 " + (s.progressIndex + 1) + "/" + s.progressTables : "";
+                String count = s.servedTotal >= 0 && s.totalCount > 0 ? s.servedTotal + "/" + s.totalCount + "명" : "";
+                String inner = table + (!table.isEmpty() && !count.isEmpty() ? " · " : "") + count;
+                return "배식 중" + (inner.isEmpty() ? "…" : " (" + inner + ")");
+            }
+            return "temi 화면에서 '시작'을 눌러 주세요";
+        }
+        if ("completed".equals(st)) {
+            return "완료" + (s.servedTotal >= 0 && s.totalCount >= 0 ? " " + s.servedTotal + "/" + s.totalCount + "명" : "");
+        }
+        String label = "rejected".equals(st) ? "취소됨" : jobStatusLabel(s.name, st);
+        return label + (s.jobMessage == null || s.jobMessage.isEmpty() ? "" : " — " + shorten(s.jobMessage, 60));
     }
 
     /** 결과 종류: 화면 색 고르기용 */

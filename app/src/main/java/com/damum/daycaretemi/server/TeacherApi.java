@@ -85,6 +85,11 @@ public final class TeacherApi {
         public final String status;
         /** temi가 보낸 실패·취소 이유 (detail.message) */
         public final String message;
+        /** 최신 중간 상태 (배식: waiting_confirm / serving). 없으면 null */
+        public final String progressStatus;
+        public final int progressIndex, progressTables, servedTotal, totalCount;
+        /** 결과의 건너뛴 식탁 이름들 (", "로 이음), 없으면 null */
+        public final String skippedTables;
 
         Job(JSONObject j) {
             id = j.optString("id");
@@ -92,6 +97,26 @@ public final class TeacherApi {
             status = j.optString("status");
             JSONObject d = j.optJSONObject("detail");
             message = d == null ? null : AgentApi.optStringOrNull(d, "message");
+            JSONObject p = j.optJSONObject("progress");
+            JSONObject pd = p == null ? null : p.optJSONObject("detail");
+            progressStatus = p == null ? null : AgentApi.optStringOrNull(p, "status");
+            progressIndex = pd == null ? -1 : pd.optInt("index", -1);
+            progressTables = pd == null ? -1 : pd.optInt("tables", -1);
+            // 결과가 있으면 결과 기준, 없으면 progress 기준
+            JSONObject counts = d != null && d.has("served_total") ? d : pd;
+            servedTotal = counts == null ? -1 : counts.optInt("served_total", -1);
+            totalCount = counts == null ? -1 : counts.optInt("total", -1);
+            String skipped = null;
+            JSONArray tables = d == null ? null : d.optJSONArray("tables");
+            if (tables != null) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < tables.length(); i++) {
+                    JSONObject t = tables.optJSONObject(i);
+                    if (t != null && t.optBoolean("skipped")) sb.append(sb.length() == 0 ? "" : ", ").append(t.optString("name"));
+                }
+                if (sb.length() > 0) skipped = sb.toString();
+            }
+            skippedTables = skipped;
         }
     }
 
@@ -209,7 +234,12 @@ public final class TeacherApi {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < arr.length(); i++) {
             if (i > 0) sb.append(", ");
-            sb.append(arr.opt(i));
+            Object o = arr.opt(i);
+            if (o instanceof JSONObject && ((JSONObject) o).has("name") && ((JSONObject) o).has("count")) {
+                sb.append(((JSONObject) o).optString("name")).append(' ').append(((JSONObject) o).optInt("count")).append("명");
+            } else {
+                sb.append(o);
+            }
         }
         return sb.toString();
     }

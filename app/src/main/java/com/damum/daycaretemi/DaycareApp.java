@@ -3,6 +3,7 @@ package com.damum.daycaretemi;
 import android.app.Application;
 import android.content.Context;
 
+import com.damum.daycaretemi.meal.DeliveryBridge;
 import com.damum.daycaretemi.robot.RobotController;
 import com.damum.daycaretemi.safety.EmergencyMonitor;
 import com.damum.daycaretemi.server.ControlChannel;
@@ -26,6 +27,8 @@ public class DaycareApp extends Application {
         emergency = new EmergencyMonitor(robot);
         emergency.start();
         channel = new ControlChannel(this, robot);
+        // 서버 배식 명령(start_delivery) → 식탁 순회 배식 화면 확인 모드
+        channel.setDeliveryHandler(new DeliveryBridge(this, robot));
         channel.start();   // local.properties 설정이 없으면 시작하지 않고 "설정 필요" 상태로 남음
     }
 

@@ -28,4 +28,18 @@
     <string name="meal_progress">%1$d / %2$d명 받았어요</string>
     <string name="meal_finished_big">모두 받았어요! 🎉</string>
     <string name="feature_call">학부모 영상통화</string>
+
+    <!-- 배식 방식 선택 · 식탁 순회 -->
+    <string name="serving_menu_title">배식</string>
+    <string name="serving_menu_subtitle">어떻게 나눠 줄까요?</string>
+    <string name="table_title">식탁 순회 배식</string>
+    <string name="table_pick_hint">temi에 저장된 위치 중 식탁을 가는 순서대로 누르고, 식탁마다 친구 수를 정해 주세요.</string>
+    <string name="table_return_home">다 돌면 충전기(home base)로 돌아가기</string>
+    <string name="table_start">출발</string>
+    <string name="table_reload">위치 다시 불러오기</string>
+    <string name="table_next">다음 식탁 →</string>
+    <string name="table_resume">다시 가기</string>
+    <string name="table_cancel">취소</string>
+    <string name="table_confirm_start">시작</string>
+    <string name="table_no_locations">temi에 저장된 위치가 없어요. temi 앱에서 식탁 위치를 먼저 저장해 주세요.</string>
 </resources>

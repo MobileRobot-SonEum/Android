@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.damum.daycaretemi.ai.AiModeActivity;
-import com.damum.daycaretemi.meal.MealServingActivity;
+import com.damum.daycaretemi.meal.ServingMenuActivity;
 import com.damum.daycaretemi.robot.RobotController;
 import com.damum.daycaretemi.server.ConnectionTestActivity;
 import com.damum.daycaretemi.server.ControlChannel;
@@ -57,7 +57,7 @@ public class MainActivity extends AppCompatActivity {
                 new MenuItem("🎮", getString(R.string.feature_game), "숨바꼭질 · 기억 놀이",
                         ContextCompat.getColor(this, R.color.card_game), GameMenuActivity.class),
                 new MenuItem("🍱", getString(R.string.feature_meal), "간식·식판 나눠 주기",
-                        ContextCompat.getColor(this, R.color.card_meal), MealServingActivity.class),
+                        ContextCompat.getColor(this, R.color.card_meal), ServingMenuActivity.class),
                 new MenuItem("📹", getString(R.string.feature_call), "엄마 아빠와 화상 통화",
                         ContextCompat.getColor(this, R.color.card_call), null),
                 new MenuItem("💬", getString(R.string.feature_ai), "선생님 AI · 친구 테미",

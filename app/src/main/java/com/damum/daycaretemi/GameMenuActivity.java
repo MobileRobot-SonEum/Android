@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import com.damum.daycaretemi.cleanup.CleanupGameActivity;
 import com.damum.daycaretemi.game.HideAndSeekActivity;
 import com.damum.daycaretemi.play.MemoryGameActivity;
 import com.damum.daycaretemi.ui.MenuGrid;
@@ -26,7 +27,9 @@ public final class GameMenuActivity extends AppCompatActivity {
                 new MenuItem("🙈", "숨바꼭질", "테미가 친구들을 찾아요",
                         ContextCompat.getColor(this, R.color.card_hide), HideAndSeekActivity.class),
                 new MenuItem("🃏", "기억·이야기 놀이", "그림을 기억해요 · 5문제",
-                        ContextCompat.getColor(this, R.color.card_memory), MemoryGameActivity.class)
+                        ContextCompat.getColor(this, R.color.card_memory), MemoryGameActivity.class),
+                new MenuItem("🚒", "장난감 구조대", "블록 친구들을 바구니로!",
+                        ContextCompat.getColor(this, R.color.card_cleanup), CleanupGameActivity.class)
         );
     }
 

@@ -61,7 +61,8 @@ public final class TeacherAgentActivity extends AppCompatActivity {
 
     private static final long RELOCK_IDLE_MS = 3 * 60_000;
     private static final long POLL_MS = 1_000;
-    private static final long POLL_LIMIT_MS = 5 * 60_000;
+    /** 로봇 작업 조회 상한 (배식은 선생님 확인·여러 식탁으로 길어짐) */
+    private static final long POLL_LIMIT_MS = 20 * 60_000;
     private static final int MAX_PIN_FAILS = 5;
     private static final long PIN_LOCKOUT_MS = 30_000;
     private static final int AUTO_SEND_SECONDS = 2;
@@ -551,9 +552,17 @@ public final class TeacherAgentActivity extends AppCompatActivity {
                 @Override
                 public void onSuccess(TeacherApi.Job job) {
                     polling.remove(s.jobId);
-                    if (job.status.equals(s.jobStatus)) return;
+                    String before = s.jobStatus + "|" + s.progressStatus + "|" + s.progressIndex + "|" + s.servedTotal;
                     s.jobStatus = job.status;
                     s.jobMessage = job.message;
+                    s.progressStatus = job.progressStatus;
+                    s.progressIndex = job.progressIndex;
+                    s.progressTables = job.progressTables;
+                    s.servedTotal = job.servedTotal;
+                    s.totalCount = job.totalCount;
+                    s.skippedTables = job.skippedTables;
+                    String after = s.jobStatus + "|" + s.progressStatus + "|" + s.progressIndex + "|" + s.servedTotal;
+                    if (before.equals(after)) return;
                     renderSteps();
                     renderResultLines();
                 }

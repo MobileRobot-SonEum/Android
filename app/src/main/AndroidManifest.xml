@@ -51,7 +51,22 @@
             android:name=".play.MemoryGameActivity"
             android:screenOrientation="landscape"
             android:exported="false" />
-        <!-- 배식 (메인화면의 "배식"): 인원 설정 → temi가 아이에게 다가가 간식 전달 → 고마워! → 다음 아이 -->
+        <!-- 장난감 구조대 (게임 화면에서 진입): 회색 바닥 정리 전후를 카메라로 대략 비교. 로봇 이동 없음 -->
+        <activity
+            android:name=".cleanup.CleanupGameActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <!-- 배식 방식 선택 (메인화면의 "배식") → 식탁 순회(기본) / 가까운 친구에게(보조) -->
+        <activity
+            android:name=".meal.ServingMenuActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <!-- 식탁 순회 배식: 저장된 식탁 위치를 순서대로 한 번씩 → 식탁 인원만큼 고마워! → 다음 식탁 -->
+        <activity
+            android:name=".meal.TableServingActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <!-- 배식(보조, 가까운 친구에게): 인원 설정 → temi가 아이에게 다가가 간식 전달 → 고마워! → 다음 아이 -->
         <activity
             android:name=".meal.MealServingActivity"
             android:screenOrientation="landscape"

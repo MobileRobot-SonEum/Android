@@ -56,6 +56,7 @@ public final class RobotBusyWatcher {
                     case "go_to": commandLabel = "이동 중"; break;
                     case "speak": commandLabel = "말하는 중"; break;
                     case "stop": commandLabel = "멈추는 중"; break;
+                    case "start_delivery": commandLabel = "배식 중"; break;
                     default: commandLabel = "명령 실행 중";
                 }
                 break;

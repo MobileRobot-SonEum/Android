@@ -142,7 +142,22 @@ public final class ControlChannel {
     public ControlChannel(Context context, RobotController robot) {
         this.appContext = context.getApplicationContext();
         this.robot = robot;
-        this.runner = new CommandRunner(robot, this::onRunnerResult);
+        this.runner = new CommandRunner(robot, new CommandRunner.Sink() {
+            @Override
+            public void onResult(CommandRunner.Command c, String status, String message, String code) {
+                onRunnerResult(c, status, message, code, null);
+            }
+
+            @Override
+            public void onResult(CommandRunner.Command c, String status, String message, String code, String extraJson) {
+                onRunnerResult(c, status, message, code, extraJson);
+            }
+
+            @Override
+            public void onProgress(CommandRunner.Command c, String status, String detailJson) {
+                onRunnerProgress(c, status, detailJson);
+            }
+        });
     }
 
     /** DaycareApp.onCreate에서 한 번. 설정이 없으면 NOT_CONFIGURED로 남는다. */
@@ -343,13 +358,32 @@ public final class ControlChannel {
         runner.submit(c);
     }
 
-    private void onRunnerResult(CommandRunner.Command c, String status, String message, String code) {
+    /** start_delivery 처리기 연결 (DaycareApp → 배식 화면) */
+    public void setDeliveryHandler(CommandRunner.LongTask handler) {
+        runner.setDeliveryHandler(handler);
+    }
+
+    private void onRunnerProgress(CommandRunner.Command c, String status, String detailJson) {
+        Log.i(TAG, "progress: " + c.action + " id=" + c.id + " " + status);
+        updateLog(c.id, "received", status);
+        WebSocket ws = socket;
+        if (ws == null || state != State.CONNECTED) return;
+        try {
+            JSONObject m = msgWithId("progress", c.id).put("status", status);
+            if (detailJson != null) m.put("detail", new JSONObject(detailJson));
+            sendJson(ws, m);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private void onRunnerResult(CommandRunner.Command c, String status, String message, String code, String extraJson) {
         Log.i(TAG, "result: " + c.action + " id=" + c.id + " " + status + (code == null ? "" : " " + code));
         updateLog(c.id, status, message);
         WebSocket ws = socket;
         if (ws == null || state != State.CONNECTED) return;   // 끊긴 뒤의 결과는 서버가 받지 않음
         try {
-            JSONObject detail = new JSONObject().put("message", message);
+            JSONObject detail = extraJson == null ? new JSONObject() : new JSONObject(extraJson);
+            detail.put("message", message);
             if (code != null) detail.put("code", code);
             sendJson(ws, msgWithId("result", c.id).put("status", status).put("detail", detail));
         } catch (JSONException ignored) {
@@ -374,7 +408,8 @@ public final class ControlChannel {
                 }
             }
         }
-        return new CommandRunner.Command(m.optString("id"), m.optString("action"), args, m.optInt("timeout_s", 0));
+        return new CommandRunner.Command(m.optString("id"), m.optString("action"), args, m.optInt("timeout_s", 0),
+                a == null ? null : a.toString());
     }
 
     private static String summarize(CommandRunner.Command c) {

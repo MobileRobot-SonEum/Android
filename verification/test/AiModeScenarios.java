@@ -64,7 +64,7 @@ public class AiModeScenarios {
         eq("완료", TeacherSteps.status(new TeacherStep("get_events", args(), true, null, null)), "info done");
         eq("기록 확인", TeacherSteps.describe(new TeacherStep("get_events", args(), true, null, null)), "get_events");
         eq("new_tool", TeacherSteps.describe(new TeacherStep("new_tool", args(), true, null, null)), "unknown tool");
-        eq("간식 나눠 주기 시작 (햇살반)", TeacherSteps.describe(new TeacherStep("start_delivery",
+        eq("간식 배식 준비 (햇살반)", TeacherSteps.describe(new TeacherStep("start_delivery",
                 args("kind", "snack", "targets", "햇살반"), true, null, "j3")), "delivery");
         // 로봇 작업 결과 한 줄 (답변 아래)
         TeacherStep g = new TeacherStep("go_to", args("location", "놀이방"), true, null, "j9");
@@ -81,6 +81,25 @@ public class AiModeScenarios {
         gf.jobMessage = "이동 실패";
         eq("식당으로 이동 — 실패 — 이동 실패", TeacherSteps.resultLine(gf), "실패 줄");
         eq(null, TeacherSteps.resultLine(new TeacherStep("get_events", args(), true, null, null)), "로봇 작업 아님");
+        // 배식 작업: 확인 대기 → 배식 중 → 완료 요약
+        TeacherStep d = new TeacherStep("start_delivery", args("kind", "snack", "count", "5"), true, null, "j20");
+        eq("간식 배식 준비 (총 5명)", TeacherSteps.describe(d), "delivery describe count");
+        eq("식판 배식 준비 (식탁1 3명, 식탁2 2명)", TeacherSteps.describe(new TeacherStep("start_delivery",
+                args("kind", "meal", "tables", "식탁1 3명, 식탁2 2명"), true, null, "j21")), "delivery describe tables");
+        d.jobStatus = "acked";
+        eq("temi 화면에서 '시작'을 눌러 주세요", TeacherSteps.status(d), "waiting before progress");
+        d.progressStatus = "waiting_confirm";
+        eq("temi 화면에서 '시작'을 눌러 주세요", TeacherSteps.status(d), "waiting_confirm");
+        eq(TeacherSteps.Tone.WAIT, TeacherSteps.tone(d), "waiting tone");
+        d.progressStatus = "serving"; d.progressIndex = 1; d.progressTables = 3; d.servedTotal = 2; d.totalCount = 5;
+        eq("배식 중 (식탁 2/3 · 2/5명)", TeacherSteps.status(d), "serving");
+        eq(null, TeacherSteps.resultLine(d), "no result line while serving");
+        d.jobStatus = "completed"; d.servedTotal = 4; d.skippedTables = "식탁2";
+        eq("완료 4/5명", TeacherSteps.status(d), "completed status");
+        eq("배식 완료 4 / 5명 (건너뛴 식탁: 식탁2)", TeacherSteps.resultLine(d), "completed line");
+        TeacherStep dr = new TeacherStep("start_delivery", args("kind", "snack"), true, null, "j22");
+        dr.jobStatus = "rejected"; dr.jobMessage = "선생님이 취소함";
+        eq("취소됨 — 선생님이 취소함", TeacherSteps.status(dr), "cancelled");
         System.out.println("AiModeScenarios OK");
     }
 }

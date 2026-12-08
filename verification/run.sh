@@ -16,13 +16,24 @@ javac -encoding UTF-8 -d "$ROOT/classes" \
   "$PKG"/play/MemoryGame.java \
   "$PKG"/play/OfflineMemoryPlanner.java \
   "$PKG"/play/PlaySupportCoach.java \
-  "$PKG"/meal/ServingSession.java   "$PKG"/ai/TeacherStep.java   "$PKG"/ai/TeacherSteps.java \
+  "$PKG"/meal/ServingSession.java \
+  "$PKG"/meal/TableServingSession.java \
+  "$PKG"/ai/TeacherStep.java \
+  "$PKG"/ai/TeacherSteps.java \
+  "$PKG"/cleanup/CleanupGameEngine.java \
+  "$PKG"/cleanup/FloorDifferenceAnalyzer.java \
+  "$PKG"/cleanup/CleanupAreaConfig.java \
+  "$ROOT"/test/CleanupGameScenarios.java \
   "$ROOT"/test/TestScenarios.java \
   "$ROOT"/test/CommandRunnerScenarios.java \
   "$ROOT"/test/LiteGameScenarios.java \
-  "$ROOT"/test/ServingScenarios.java   "$ROOT"/test/AiModeScenarios.java
+  "$ROOT"/test/ServingScenarios.java \
+  "$ROOT"/test/AiModeScenarios.java \
+  "$ROOT"/test/TableServingScenarios.java
 java -cp "$ROOT/classes" TestScenarios
 java -cp "$ROOT/classes" CommandRunnerScenarios
 java -cp "$ROOT/classes" LiteGameScenarios
 java -cp "$ROOT/classes" ServingScenarios
 java -cp "$ROOT/classes" AiModeScenarios
+java -cp "$ROOT/classes" TableServingScenarios
+java -cp "$ROOT/classes" CleanupGameScenarios

@@ -28,7 +28,10 @@
 - **새 temi 기능이 필요하면:** ① `RobotController`(인터페이스)에 메서드·이벤트 추가 → ② `TemiRobotController`(SDK 구현)와 ③ `FakeRobotController`(흉내 구현) **둘 다** 채운다 → ④ `assembleTemiDebug`와 `assembleEmulatorDebug` 둘 다 빌드되는지 확인한다.
 - `RobotController`는 `DaycareApp`이 앱 전체에 하나만 만든다. Activity에서는 `DaycareApp.robot(this)`로 받아서 **onStart에서 `addListener`, onStop에서 `removeListener`만** 한다. `start()`는 Activity에서 부르지 않는다.
 - 화면 흐름: 시작화면(`StartActivity`) → 메인화면(`MainActivity`) → 기능 화면. 하위 화면에는 상단 "← 뒤로" 버튼을 둔다(temi에는 Android 뒤로 버튼이 안 보임). 공통 색·스타일은 `res/values/colors.xml`, `themes.xml`(`TopBackButton`), 메뉴 카드는 `ui/MenuGrid`. 아이콘 이모지는 Android 6에서 보이는 Unicode 6.0까지만.
-- 배식 흐름: 선생님이 인원(1~30) 설정 → 완료 → `approachPerson()` → 도착 → 아이가 "고마워!" → 150° 돌아선 뒤 다음 아이 찾기 → 인원수만큼 받으면 끝. 아이를 구분하지 못하므로 받은 아이는 자리에 앉아 있어야 함. 놓치면 2번 다시 찾고, 그래도 못 찾거나 45초 안에 못 가면 멈추고 선생님 "다시 찾기". 멈춤 버튼·응급 이벤트·화면 이탈 시 정지. 서버의 `start_delivery` 명령과는 아직 연결 안 함(not_implemented 그대로).
+- 배식(메인 "배식" → `meal/ServingMenuActivity`): **식탁 순회(기본, `TableServingActivity` + `TableServingSession`)** / 가까운 친구에게(보조, 기존 `MealServingActivity`).
+  - 식탁 순회(2026-12-08 결정, A안): 아이를 구분하지 않고 **저장된 식탁 위치를 순서대로 한 번씩만** 가서 중복 배식을 막는다. 설정 화면에서 temi 저장 위치 중 식탁을 가는 순서대로 누르고(번호, 다시 누르면 빠짐) 식탁마다 친구 수(1~30) → 출발. 마지막 설정은 SharedPreferences(`table_serving`)에 저장해 다음에 불러옴. 식탁 도착 → "고마워!" × 식탁 인원 → 다음 식탁 → (선택) home base로 복귀 → 끝. 선생님 '다음 식탁'(덜 받았어도/못 간 식탁 건너뛰기), '다시 가기'. 30초 동안 아무도 안 누르면 '다음 식탁' 안내. 이동 실패 1회 재시도 후·120초 초과 시 멈춤. 조심 주행을 못 켜면 출발 안 함. 멈춤·응급·연결 끊김·화면 이탈 시 정지. 같은 식탁 두 번 선택 불가. temi 실기기 미확인(식탁 위치 매핑 전).
+  - 보조(기존): 선생님이 인원(1~30) 설정 → 완료 → `approachPerson()` → 도착 → 아이가 "고마워!" → 150° 돌아선 뒤 다음 아이 찾기. 받은 아이에게 다시 갈 수 있음(방금 받은 아이만 피함). 놓치면 2번 다시 찾고, 그래도 못 찾거나 45초 안에 못 가면 멈추고 선생님 "다시 찾기".
+  - **서버 배식 명령 연동(2026-12-08)**: 선생님 AI "간식 배식해줘. 총 5명이야" → 서버 `start_delivery` → `CommandRunner`가 `LongTask`(`meal/DeliveryBridge`, DaycareApp이 연결)에 넘김 → `TableServingActivity`를 **확인 모드**로 열기("간식 배식을 시작할까요? 식탁 N곳 · M명 (경로)", 시작/취소). `tables`가 오면 그 식탁·인원(temi에 없으면 rejected), `count`만 오면 저장된 설정(`TablePlanStore`) 사용(식탁 1곳이면 인원=count, 여러 곳이면 합계 차이를 빨갛게 강조하고 −/+로 수정), 설정이 없으면 rejected("식탁 설정이 없어요"), 배식 중이면 BUSY. 서버로 `progress`(waiting_confirm → 식탁마다 serving) → `result`(completed: 식탁별 받은 수·건너뛴 식탁 / rejected: 취소·화면 이탈 / failed: 멈춤·응급·stop). 명령으로 채운 설정은 저장하지 않음. '가까운 친구에게'는 명령으로 열지 않음. 선생님 AI 단계 표시: "temi 화면에서 '시작'을 눌러 주세요" → "배식 중 (식탁 n/N · s/t명)" → "✓ 배식 완료 s / t명 (건너뛴 식탁: …)", 작업 조회 최대 20분. temi 실기기 미확인.
 - AI 모드(메인 "AI 모드" → `ai/AiModeActivity`): **선생님 AI**(`TeacherAgentActivity`, PIN 잠금, temi_teacher 키로 `/agent/teacher`·`/robot/stop`·`/robot/jobs`) / **친구 테미**(`ChildChatActivity`, temi 키로 `/agent/child`) / 음성 인식 시험(`AsrTestActivity`). 서버 LLM 하나를 두 모드가 같이 씀(서버 `OLLAMA_NUM_PARALLEL` 기본 2).
   - 선생님 AI: 실행 단계는 `TeacherSteps`가 도구 이름 → 한국어(새 도구는 `describe`에 한 줄), 로봇 작업은 1초마다 `/robot/jobs/{id}` 조회(최대 5분), needs_teacher면 같은 입력란에서 답 → `session_id`로 이어 감(서버 메모리 10분, 404면 새 지시). 멈춤 버튼은 잠금과 무관하게 항상 보임: 로컬 `stopMovement`·`cancelSpeech` + 서버 `/robot/stop`(남은 명령 큐 비움). 부모 메시지 초안은 내용 없이 "교사 앱 승인 대기"만. 화면 이탈(onStop)·3분 무입력이면 다시 잠금, PIN 5번 틀리면 30초 잠금.
   - 친구 테미: alert가 와도 아이 화면엔 경고 없음(교사 알림은 서버). 5xx·네트워크 오류는 1초 뒤 1회 재시도 후 `AgentApi.FALLBACK_REPLY`. 새 말을 보내면 앞 요청 취소. 얼굴은 `TemiFaceView`(그림, 이모지 아님).
@@ -86,13 +89,20 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
         StartActivity.java         시작화면(런처): 앱 이름 + "시작" → 메인화면. temi 연결 시 "안녕하세요"
         MainActivity.java          메인화면: 기능 카드(게임 / 배식 / 학부모 영상통화). 기능 추가 = features()에 한 줄
                                    오른쪽 위 상태(temi·서버)를 길게 누르면 서버 연결 테스트 화면(교사용)
-        GameMenuActivity.java      게임 화면: 숨바꼭질 / 기억·이야기 놀이. 게임 추가 = games()에 한 줄
+        GameMenuActivity.java      게임 화면: 숨바꼭질 / 기억·이야기 놀이 / 장난감 구조대. 게임 추가 = games()에 한 줄
         ui/MenuItem.java, ui/MenuGrid.java   메뉴 카드·격자 공통 (target이 null이면 "준비 중")
         meal/MealServingActivity.java  배식 화면: 선생님(간식 담기·인원 설정·완료) → 아이("고마워!") → 끝
-        meal/ServingSession.java       배식 상태 머신 (Android 없음 → verification/에서 테스트)
+        meal/ServingSession.java       배식(보조: 가까운 친구에게) 상태 머신 (Android 없음 → verification/에서 테스트)
+        meal/ServingMenuActivity.java  배식 방식 선택: 식탁 순회 / 가까운 친구에게
+        meal/TableServingActivity.java 식탁 순회 배식 화면 (식탁 고르기·인원·저장, 순회 중 고마워·다음 식탁)
+        meal/TableServingSession.java  식탁 순회 상태 머신 (Android 없음 → verification/에서 테스트, 식탁별 받은 수·건너뜀)
+        meal/TablePlanStore.java       식탁 순회 설정 저장 (SharedPreferences, 화면·DeliveryBridge 공용)
+        meal/DeliveryBridge.java       서버 start_delivery ↔ 배식 화면 확인 모드 (progress·result)
         safety/EmergencyMonitor.java   응급 이벤트를 앱 전체에서 항상 받는 곳 (DaycareApp이 start). 대응 규칙은 기능 5 담당이 채움
         play/MemoryGameActivity.java   기억·이야기 놀이 화면 (5문제, 오프라인, 로봇 이동 없음, temi 연결 시 음성 안내)
         play/MemoryGame.java, OfflineMemoryPlanner.java, PlaySupportCoach.java   게임 규칙 (Android 없음 → verification/에서 테스트)
+        cleanup/CleanupGameActivity.java  장난감 구조대: 회색 바닥 정리 전후를 카메라(Camera1 NV21)로 대략 비교 (오프라인, 로봇 이동 없음, 영상 저장·전송 안 함)
+        cleanup/CleanupGameEngine.java, FloorDifferenceAnalyzer.java, CleanupAreaConfig.java   규칙·바닥 비교 (Android 없음 → verification/에서 테스트). CleanupCamera·CleanupFocusView는 화면용
         game/HideAndSeekGame.java      숨바꼭질 상태 머신 (Android UI 없음 → verification/에서 테스트)
         game/HideAndSeekActivity.java  숨바꼭질 화면 (layout/activity_hide_and_seek.xml)
         robot/RobotController.java     로봇 제어 인터페이스 (팀 공통)
@@ -104,7 +114,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
         server/AgentApi.java           GET /health, POST /agent/child (연결 5초·읽기 15초, 대체 답변)
         server/AgentError.java         오류 분류: DNS / TLS / 401 / 403 / 시간 초과 / 5xx / 네트워크
         server/ControlChannel.java     wss /ws/temi 명령 채널: ack·ping/pong·재접속(3→30초)·최근 명령 20개
-        server/CommandRunner.java      명령 큐 → RobotController (go_to·speak·stop, start_game·start_delivery는 not_implemented)
+        server/CommandRunner.java      명령 큐 → RobotController (go_to·speak·stop, start_delivery → LongTask(배식 화면)·progress, start_game은 not_implemented)
         server/ConnectionTestActivity.java  서버 연결 테스트 화면 (메뉴)
         server/TeacherConfig.java      선생님 AI 키(agent.teacherApiKey)·PIN(ai.teacherPin)
         server/TeacherApi.java         POST /agent/teacher(읽기 75초)·/robot/stop, GET /robot/jobs/{id} (temi_teacher 키)
@@ -129,7 +139,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
       java/.../dev/DevLog.java
       res/layout/dev_panel.xml, res/values/dev_styles.xml
   docs/HIDE_AND_SEEK_GUIDE.md    숨바꼭질 사용·안전 가이드 (전진), docs/HIDE_AND_SEEK_NOTES.md 변경 기록
-  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이, 배식, AI 모드 단계 표시. `bash verification/run.sh` (JBR의 javac 필요)
+  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이, 배식, 식탁 순회, AI 모드 단계 표시, 장난감 구조대. `bash verification/run.sh` (JBR의 javac 필요)
   gradle/libs.versions.toml      모든 의존성 버전 (단일 출처)
   gradle/gradle-daemon-jvm.properties   Gradle JDK 25 툴체인
   CLAUDE.md
@@ -193,7 +203,7 @@ adb logcat -s DaycareTemi TemiRobot     # "onRobotReady: true", "onReadyChanged:
 - **TLS (2026-11-17 temi 실기기 확인):** temi(Android 6) 시스템 저장소(158개)에 ISRG Root X1이 없음(`6187b673.0` 없음). network_security_config는 API 24부터라 못 씀 → `TrustedHttp`가 시스템 + `res/raw/isrg_root_x1.pem`을 함께 신뢰. 서버 체인: leaf(ECDSA) ← YE2 ← Root YE ← ISRG Root X2 ← X1(교차 서명). temi는 TLS 1.2(ECDHE-ECDSA-AES128-GCM)로 접속. `/health` 성공 확인.
 - 명령 채널: 앱 시작 시 접속, 끊기면 3초부터 2배씩 최대 30초 재접속, welcome 받으면 3초로 초기화. **close 4000(다른 연결로 교체)·HTTP 401/403이면 재접속 안 함** (규격 문서는 4000도 재접속이라고 되어 있으나 팀 결정으로 안 함 — 같은 ID 앱 두 개가 서로 끊는 반복 방지). 연결 테스트 화면의 "다시 연결"로 수동 재시도.
 - 명령 규칙: 받자마자 ack, 큐에서 하나씩, failed/rejected면 남은 명령 rejected("앞 명령 실패로 취소"), stop은 즉시(정지 → stop completed → 하던 명령 failed → 큐 rejected). 끊기면 결과 없이 잊음. 위치 이름은 대소문자 무시. go_to 120초·speak 30초 기본 제한 시간(서버 timeout_s 우선), 시간 초과 시 이동/말하기 정지 후 failed. 큐 규칙은 `verification/test/CommandRunnerScenarios.java`로 시험.
-- 아직 안 한 것: `start_game`(숨바꼭질도 교사의 화면 확인이 필요해 원격 시작 안 함), `start_delivery`(담당 팀원 구현 전) → rejected("not_implemented"). 아이 대화 화면에서 start_game·stop만 허용하는 제한, 5xx·네트워크 오류 1회 재시도는 미구현.
+- 아직 안 한 것: `start_game`(숨바꼭질도 교사의 화면 확인이 필요해 원격 시작 안 함) → rejected("not_implemented"). `start_delivery`는 확인 창 방식으로 구현(위 배식 참고), `progress` 메시지 보냄. 아이 대화 화면에서 start_game·stop만 허용하는 제한, 5xx·네트워크 오류 1회 재시도는 미구현.
 
 ## 네트워크
 - 노트북과 temi가 다른 서브넷이었음 (노트북 172.17.69.x / temi 172.17.71.x).

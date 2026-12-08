@@ -119,7 +119,79 @@ public final class CommandRunnerScenarios {
         System.out.println("PASS: timeout / reset on disconnect");
     }
 
+    /** start_delivery: 처리기(배식 화면)로 넘김 → progress 전달 → 결과(추가 정보 포함) / stop·시간 초과면 처리기 취소 */
+    static final class Task implements CommandRunner.LongTask {
+        CommandRunner.TaskCallback cb;
+        final List<String> log = new ArrayList<>();
+        public void start(CommandRunner.Command c, CommandRunner.TaskCallback cb) { this.cb = cb; log.add("start:" + c.id); }
+        public void cancel(CommandRunner.Command c, String reason) { log.add("cancel:" + c.id + ":" + reason); }
+    }
+
+    static void delivery() {
+        Handler.reset(); Bot bot = new Bot();
+        List<String> out = new ArrayList<>();
+        CommandRunner r = new CommandRunner(bot, new CommandRunner.Sink() {
+            public void onResult(CommandRunner.Command c, String status, String msg, String code) { out.add(c.id + ":" + status + ":" + msg); }
+            public void onResult(CommandRunner.Command c, String status, String msg, String code, String extra) { out.add(c.id + ":" + status + ":" + msg + ":" + extra); }
+            public void onProgress(CommandRunner.Command c, String status, String detail) { out.add(c.id + ":progress:" + status); }
+        });
+        r.attach();
+        Task task = new Task();
+        r.setDeliveryHandler(task);
+        r.submit(new CommandRunner.Command("d1", "start_delivery", new HashMap<>(), 900, "{\"kind\":\"snack\",\"count\":5}"));
+        r.submit(cmd("s1", "speak", "text", "다음"));
+        eq(task.log, Arrays.asList("start:d1"), "handler started");
+        task.cb.progress("waiting_confirm", "{}");
+        task.cb.progress("serving", "{\"index\":0}");
+        eq(out, Arrays.asList("d1:progress:waiting_confirm", "d1:progress:serving"), "progress forwarded");
+        eq(bot.calls.isEmpty(), true, "queue waits for delivery");
+        Handler.advance(800_000);   // 900초 안이면 시간 초과 아님
+        task.cb.finish(CommandRunner.COMPLETED, "배식 완료 5/5명", null, "{\"served_total\":5}");
+        eq(out.get(2), "d1:completed:배식 완료 5/5명:{\"served_total\":5}", "result with extra");
+        eq(bot.calls, Arrays.asList("speak:다음"), "next command after delivery");
+        task.cb.finish(CommandRunner.COMPLETED, "또", null, null);   // 두 번째 finish 무시
+        eq(out.size(), 3, "late finish ignored");
+        bot.spoke("다음");
+
+        // stop: 처리기 취소 + failed, 이후 처리기 결과 무시
+        out.clear(); task.log.clear(); bot.calls.clear();
+        r.submit(new CommandRunner.Command("d2", "start_delivery", new HashMap<>(), 900, "{}"));
+        r.submit(cmd("x", "stop"));
+        eq(task.log, Arrays.asList("start:d2", "cancel:d2:stop 명령"), "stop cancels delivery");
+        eq(out, Arrays.asList("x:completed:정지함", "d2:failed:stop 명령으로 중단"), "stop results");
+        task.cb.finish(CommandRunner.FAILED, "멈춤", "STOPPED", null);
+        eq(out.size(), 2, "result after stop ignored");
+
+        // 시간 초과: 처리기 취소
+        out.clear(); task.log.clear();
+        r.submit(new CommandRunner.Command("d3", "start_delivery", new HashMap<>(), 10, "{}"));
+        task.cb.progress("waiting_confirm", null);
+        Handler.advance(10_001);
+        eq(task.log.contains("cancel:d3:시간 초과"), true, "timeout cancels");
+        eq(out.get(out.size() - 1), "d3:failed:시간 초과 (10초)", "timeout failed");
+
+        // 처리기가 바로 거절
+        out.clear();
+        r.setDeliveryHandler(new CommandRunner.LongTask() {
+            public void start(CommandRunner.Command c, CommandRunner.TaskCallback cb) { cb.finish(CommandRunner.REJECTED, "식탁 설정이 없어요", "NO_TABLE_PLAN", null); }
+            public void cancel(CommandRunner.Command c, String reason) {}
+        });
+        r.submit(new CommandRunner.Command("d4", "start_delivery", new HashMap<>(), 900, "{}"));
+        r.submit(cmd("s2", "speak", "text", "x"));
+        eq(out, Arrays.asList("d4:rejected:식탁 설정이 없어요"), "immediate reject");
+        eq(bot.calls.get(bot.calls.size() - 1), "speak:x", "later command (not queued at reject time) still runs");
+        bot.spoke("x");
+
+        // temi 준비 안 됨
+        out.clear(); bot.ready = false;
+        r.setDeliveryHandler(task);
+        r.submit(new CommandRunner.Command("d5", "start_delivery", new HashMap<>(), 900, "{}"));
+        eq(out, Arrays.asList("d5:rejected:temi가 준비되지 않았습니다"), "not ready");
+        System.out.println("PASS: start_delivery handler / progress / extra result / stop / timeout / reject");
+    }
+
     public static void main(String[] args) {
+        delivery();
         queueRunsInOrder();
         failureRejectsRest();
         stopImmediate();
