@@ -87,6 +87,7 @@ public class ConnectionTestActivity extends AppCompatActivity {
         String problem = ServerConfig.problem();
         config.setText(ServerConfig.describe() + (problem == null ? "" : "\n⚠ " + problem));
         if (problem != null) config.setTextColor(COLOR_ERROR);
+        config.append("\n\n" + DaycareApp.emergency(this).describe());   // 울음 대응: 노트북 서버 2곳·사건 기록
 
         healthResult = findViewById(R.id.health_result);
         childInput = findViewById(R.id.child_input);

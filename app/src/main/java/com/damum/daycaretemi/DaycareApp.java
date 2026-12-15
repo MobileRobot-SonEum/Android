@@ -24,7 +24,7 @@ public class DaycareApp extends Application {
         super.onCreate();
         robot = FlavorModule.createRobot(this);
         robot.start();
-        emergency = new EmergencyMonitor(robot);
+        emergency = new EmergencyMonitor(this, robot);
         emergency.start();
         channel = new ControlChannel(this, robot);
         // 서버 배식 명령(start_delivery) → 식탁 순회 배식 화면 확인 모드
@@ -34,6 +34,11 @@ public class DaycareApp extends Application {
 
     public static RobotController robot(Context context) {
         return ((DaycareApp) context.getApplicationContext()).robot;
+    }
+
+    /** 응급 대응(울음 대응 세션 등). 화면은 cryResponse()에 리스너만 붙인다 */
+    public static EmergencyMonitor emergency(Context context) {
+        return ((DaycareApp) context.getApplicationContext()).emergency;
     }
 
     /** Activity에서는 onStart에서 addListener, onStop에서 removeListener만 한다. start()는 부르지 않는다. */

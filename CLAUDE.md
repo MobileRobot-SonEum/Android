@@ -39,6 +39,7 @@
   - 입력은 음성 중심: 큰 마이크 버튼(`VoiceInput`), 키보드는 '키보드로 입력' 뒤에. 선생님 AI는 인식 문장 2초 뒤 자동 전송(취소·다시 말하기, 되묻기 중이면 temi가 질문을 읽고 들음, 추천 지시도 같은 방식). 친구 테미는 인식 즉시 전송, 무음·실패면 "다시 말해 줄래?" 1회. 로봇 작업이 끝나면 답변 아래 "✓ 놀이방 도착"(`TeacherSteps.resultLine`, /robot/jobs 결과).
   - 멈춤 이후 명령 차단은 서버 정지 번호(stop epoch)로 처리됨(응답 `stopped=true`).
 - 응급 대응은 메인화면 버튼이 아니라 `EmergencyMonitor`에서 항상 켜져 있다. 감지 이벤트는 어느 화면에서든 `SafetyEventBus`로 보낸다.
+- **울음 대응(2026-12-15, 함승열, temi 실기기 미확인)** — 자세한 내용은 `docs/CRY_RESPONSE.md`. 팀원 노트북(Docker, 마이크 4개)의 울음 감지·방향 → `CryAudioLink`(`cry.serverUrl`이 ws://면 팀원 서버 WebSocket(172.20.10.2:8080, 경로·형식 팀원 확인 필요), http://면 분석기 `GET /api/cry` 1초 폴링, `kinder.cry.v2`, 판단은 `CrySignal`: `turn_by` 사용, conf<0.35·경고면 방향 없이) → `SafetyEvent.cry(방향)` → `CryResponseSession`: 방향 회전 → 카메라를 노트북 MediaPipe(`LandmarkStream` → `stream_server.py`)로 보내 `CryingCues`로 우는 모습 확인·가운데 맞추기 → `approachPerson` → 안부(말만, 아이 대답은 듣지 않음 — 클라우드 ASR) → 알람음·빨간 화면(`CryAlertActivity`) → 선생님 2초 길게 눌러 확인. 감지 후 45초 안에 무조건 알람, 해제 후 30초 새 울음 무시. 서버 `/events`에 `type: "cry"` 기록(rule_engine 키). 분석기 쪽 자동 회전(`doa_auto_turn`)은 꺼야 함(회전은 앱이 함). 명세: `TemiProject/소리_API_명세.md`.
 - 서버 명령 채널 `ControlChannel`도 `DaycareApp`이 하나만 만들고 앱 시작 시 접속한다. Activity에서는 `DaycareApp.channel(this)`로 받아 onStart/onStop에서 `addListener`/`removeListener`만 한다.
 - **아이 발화 원문은 로그(Logcat 포함)·파일에 남기지 않는다** (디버그 빌드도 글자 수·alert_level 같은 메타데이터만). 서버 명령의 speak 문장도 로그에 남기지 않는다.
 - 서버 주소·키·장치 ID는 `local.properties`에만 둔다(커밋 안 됨). 코드·저장소에 키를 적지 않는다.
@@ -87,7 +88,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
       java/com/damum/daycaretemi/
         DaycareApp.java            Application. RobotController·ControlChannel 1개씩 생성·start() → DaycareApp.robot(ctx), channel(ctx)
         StartActivity.java         시작화면(런처): 앱 이름 + "시작" → 메인화면. temi 연결 시 "안녕하세요"
-        MainActivity.java          메인화면: 기능 카드(게임 / 배식 / 학부모 영상통화). 기능 추가 = features()에 한 줄
+        MainActivity.java          메인화면: 기능 카드(게임 / 배식 / AI). 기능 추가 = features()에 한 줄
                                    오른쪽 위 상태(temi·서버)를 길게 누르면 서버 연결 테스트 화면(교사용)
         GameMenuActivity.java      게임 화면: 숨바꼭질 / 기억·이야기 놀이 / 장난감 구조대. 게임 추가 = games()에 한 줄
         ui/MenuItem.java, ui/MenuGrid.java   메뉴 카드·격자 공통 (target이 null이면 "준비 중")
@@ -98,7 +99,15 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
         meal/TableServingSession.java  식탁 순회 상태 머신 (Android 없음 → verification/에서 테스트, 식탁별 받은 수·건너뜀)
         meal/TablePlanStore.java       식탁 순회 설정 저장 (SharedPreferences, 화면·DeliveryBridge 공용)
         meal/DeliveryBridge.java       서버 start_delivery ↔ 배식 화면 확인 모드 (progress·result)
-        safety/EmergencyMonitor.java   응급 이벤트를 앱 전체에서 항상 받는 곳 (DaycareApp이 start). 대응 규칙은 기능 5 담당이 채움
+        safety/EmergencyMonitor.java   응급 이벤트를 앱 전체에서 항상 받는 곳 (DaycareApp이 start). 울음 → CryResponseSession + 알람 화면. 비상 버튼·넘어짐은 아직 없음
+        safety/CryResponseSession.java 울음 대응 상태 머신 (회전→카메라 확인→다가가기→안부→알람→확인, Android 없음 → verification/에서 테스트)
+        safety/CryAlertActivity.java   울음 대응 화면 (주황/빨강 깜빡임, 선생님 2초 길게 눌러 확인, 뒤로 막음)
+        safety/CryAudioLink.java       팀원 울음 서버 WebSocket(ws://, 재연결 3→30초) 또는 분석기 GET /api/cry 1초 폴링(http://)
+        safety/CrySignal.java          kinder.cry.v2 → 새 울음·방향 판단 (event_id 중복, phase, conf·warn 거르기. verification/에서 테스트)
+        safety/AlarmSound.java         알람음 (ToneGenerator STREAM_ALARM 반복)
+        vision/CryingCues.java         MediaPipe 좌표 → 우는 모습 점수(표정·손→얼굴·고개 숙임) + 프레임 안정화 (verification/에서 테스트)
+        vision/LandmarkStream.java     전면 카메라(Camera1, 미리보기 없음) → 노트북 stream_server.py(vision.streamUrl) → 좌표. 끝나면 reset
+        server/EventReporter.java      POST /events (울음 detected·alerted·resolved, rule_engine 키, 5xx·네트워크 재시도)
         play/MemoryGameActivity.java   기억·이야기 놀이 화면 (5문제, 오프라인, 로봇 이동 없음, temi 연결 시 음성 안내)
         play/MemoryGame.java, OfflineMemoryPlanner.java, PlaySupportCoach.java   게임 규칙 (Android 없음 → verification/에서 테스트)
         cleanup/CleanupGameActivity.java  장난감 구조대: 사전 촬영 없이 "정리 상태 확인" 때 현재 화면 한 번만 분석 → 회색 바닥이 드러난 정도(추정) 75% 이상이면 성공. 화면에서 고개를 -20°(−25~−10°)로 내리고 나갈 때 0°로 복원. Camera1 NV21, 오프라인, 로봇 이동 없음, 영상 저장·전송 안 함
@@ -107,7 +116,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
         game/HideAndSeekActivity.java  숨바꼭질 화면 (layout/activity_hide_and_seek.xml)
         robot/RobotController.java     로봇 제어 인터페이스 (팀 공통)
         robot/BaseRobotController.java 리스너 관리·메인 스레드 전달 (두 구현 공통)
-        safety/SafetyEvent.java        응급 이벤트 (type, source, timestamp, location?, confidence?)
+        safety/SafetyEvent.java        응급 이벤트 (type, source, timestamp, location?, confidence?, directionDeg? — temi 정면 0°, +왼쪽)
         safety/SafetyEventBus.java     앱 내부 이벤트 버스 (메인 스레드 전달)
         server/ServerConfig.java       BuildConfig(local.properties)의 서버 주소·키·장치 ID
         server/TrustedHttp.java        앱 공용 OkHttpClient: 시스템 저장소 + ISRG Root X1(res/raw) 신뢰, 호스트 검증 유지
@@ -139,7 +148,8 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
       java/.../dev/DevLog.java
       res/layout/dev_panel.xml, res/values/dev_styles.xml
   docs/HIDE_AND_SEEK_GUIDE.md    숨바꼭질 사용·안전 가이드 (전진), docs/HIDE_AND_SEEK_NOTES.md 변경 기록
-  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이, 배식, 식탁 순회, AI 모드 단계 표시, 장난감 구조대. `bash verification/run.sh` (JBR의 javac 필요)
+  docs/CRY_RESPONSE.md           울음 대응 흐름·팀원 서버 연결 규격(제안)·실기기 확인 목록
+  verification/                  JVM 테스트 (Android stub): 숨바꼭질, 명령 큐, 기억 놀이, 배식, 식탁 순회, AI 모드 단계 표시, 장난감 구조대, 울음 대응. `bash verification/run.sh` (JBR의 javac 필요)
   gradle/libs.versions.toml      모든 의존성 버전 (단일 출처)
   gradle/gradle-daemon-jvm.properties   Gradle JDK 25 툴체인
   CLAUDE.md
@@ -152,7 +162,7 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
 | 용도 | temi 실기기 | 에뮬레이터·폰에서 UI 개발 (temi 없이) |
 | temi SDK | 포함 (`temiImplementation`) | **없음** |
 | RobotController | `TemiRobotController` | `FakeRobotController` |
-| 개발 패널 | 없음 | 있음 (로그 접기, 응급 이벤트 4개, 사람 감지, 이동/회전, 다가가기 놓침, 정지, 로그) |
+| 개발 패널 | 없음 | 있음 (로그 접기, 응급 이벤트 4개(울음은 누를 때마다 방향 90°/-90°/180°/0°), 사람 감지, 이동/회전, 다가가기 놓침, 정지, 로그) |
 | APK | `app/build/outputs/apk/temi/debug/app-temi-debug.apk` | `app/build/outputs/apk/emulator/debug/app-emulator-debug.apk` |
 
 - emulator 빌드에 temi SDK를 넣지 않는 이유: SDK는 앱 시작 시 `TemiSdkContentProvider`로 temi 런처에 붙는데, 실패하면(`bindService=false`) `Process.killProcess`로 **앱을 강제 종료**한다 → temi가 아닌 기기에서는 흰 화면 재시작 반복.
@@ -172,7 +182,7 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"     # Git Bash
 ./gradlew assembleDebug           # 둘 다
 ```
 `local.properties`(sdk.dir)는 git에 없음 — Android Studio가 자동 생성하거나 직접 `sdk.dir=C\:\\Users\\<사용자>\\AppData\\Local\\Android\\Sdk` 작성.
-에이전트 서버 항목(`agent.baseUrl`, `agent.apiKey`, `temi.deviceId`, 선생님 AI용 `agent.teacherApiKey`·`ai.teacherPin`)도 여기에 추가 → BuildConfig로 주입 (`local.properties.example` 참고, 바꾸면 다시 빌드). ⚠ 키는 APK 안 BuildConfig에 평문으로 들어가므로 APK를 밖에 배포하지 않는다.
+에이전트 서버 항목(`agent.baseUrl`, `agent.apiKey`, `temi.deviceId`, 선생님 AI용 `agent.teacherApiKey`·`ai.teacherPin`, 울음 대응용 `cry.serverUrl`·`vision.streamUrl`·`agent.ruleEngineApiKey`)도 여기에 추가 → BuildConfig로 주입 (`local.properties.example` 참고, 바꾸면 다시 빌드). ⚠ 키는 APK 안 BuildConfig에 평문으로 들어가므로 APK를 밖에 배포하지 않는다.
 
 temi에 설치 (adb는 와이파이 연결):
 ```bash

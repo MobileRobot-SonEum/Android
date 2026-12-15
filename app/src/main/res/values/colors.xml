@@ -16,8 +16,12 @@
     <!-- 메뉴 카드 색: 밝은 바탕 + 진한 글자 -->
     <color name="card_game">#FFFFE0B2</color>
     <color name="card_meal">#FFC8E6C9</color>
-    <color name="card_call">#FFBBDEFB</color>
     <color name="card_memory">#FFE1BEE7</color>
     <color name="card_hide">#FFFFF9C4</color>
     <color name="card_cleanup">#FFB2EBF2</color>
+
+    <!-- 울음 대응 화면: 찾는 중(주황) / 알람(빨강 깜빡임) -->
+    <color name="cry_searching_bg">#FFE65100</color>
+    <color name="cry_alarm_bg">#FFC62828</color>
+    <color name="cry_alarm_bg_dim">#FF8E0000</color>
 </resources>

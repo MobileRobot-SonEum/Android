@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 울음 대응 화면 (safety/CryAlertActivity) -->
+    <string name="cry_badge">🔔 울음 감지</string>
+    <string name="cry_resolve_hint">선생님이 확인했어요\n(2초 동안 길게 누르기)</string>
+    <string name="cry_resolve_holding">계속 누르고 있어요… %d</string>
+    <string name="cry_resolved">확인했어요. 고마워요!</string>
+</resources>

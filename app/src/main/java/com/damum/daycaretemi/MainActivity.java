@@ -58,8 +58,6 @@ public class MainActivity extends AppCompatActivity {
                         ContextCompat.getColor(this, R.color.card_game), GameMenuActivity.class),
                 new MenuItem("🍱", getString(R.string.feature_meal), "간식·식판 나눠 주기",
                         ContextCompat.getColor(this, R.color.card_meal), ServingMenuActivity.class),
-                new MenuItem("📹", getString(R.string.feature_call), "엄마 아빠와 화상 통화",
-                        ContextCompat.getColor(this, R.color.card_call), null),
                 new MenuItem("💬", getString(R.string.feature_ai), "선생님 AI · 친구 테미",
                         ContextCompat.getColor(this, R.color.card_ai), AiModeActivity.class)
         );

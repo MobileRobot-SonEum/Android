@@ -32,7 +32,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- 메인화면: 기능 카드 (게임, 간식 & 식사, 학부모 영상통화 …) -->
+        <!-- 메인화면: 기능 카드 (게임, 배식, AI) -->
         <activity
             android:name=".MainActivity"
             android:screenOrientation="landscape"
@@ -95,6 +95,13 @@
             android:name=".server.ConnectionTestActivity"
             android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustResize|stateHidden"
+            android:exported="false" />
+        <!-- 울음 대응 화면: EmergencyMonitor가 어느 화면에서든 띄움 (찾는 중 주황 / 알람 빨강, 선생님 2초 길게 눌러 확인) -->
+        <activity
+            android:name=".safety.CryAlertActivity"
+            android:screenOrientation="landscape"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
             android:exported="false" />
         <!-- SDK Settings 권한 선언 -->
         <meta-data android:name="com.robotemi.sdk.metadata.PERMISSIONS"

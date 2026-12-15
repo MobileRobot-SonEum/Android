@@ -25,14 +25,25 @@ public final class SafetyEvent {
     @Nullable public final String location;
     /** 감지 신뢰도 0~1 (노트북 넘어짐 판정 등). 해당 없으면 null */
     @Nullable public final Float confidence;
+    /**
+     * 소리가 난 방향 (울음 감지). temi 정면 = 0°, <b>+는 왼쪽(반시계)</b>, -는 오른쪽 — {@code RobotController.turnBy}와 같은 규칙.
+     * -180~180으로 정규화되어 있다. 모르면 null
+     */
+    @Nullable public final Float directionDeg;
 
     public SafetyEvent(@NonNull Type type, @NonNull Source source, long timestampMs,
                        @Nullable String location, @Nullable Float confidence) {
+        this(type, source, timestampMs, location, confidence, null);
+    }
+
+    public SafetyEvent(@NonNull Type type, @NonNull Source source, long timestampMs,
+                       @Nullable String location, @Nullable Float confidence, @Nullable Float directionDeg) {
         this.type = type;
         this.source = source;
         this.timestampMs = timestampMs;
         this.location = location;
         this.confidence = confidence;
+        this.directionDeg = directionDeg == null ? null : normalizeDegrees(directionDeg);
     }
 
     /** 현재 시각으로 생성 */
@@ -43,6 +54,20 @@ public final class SafetyEvent {
 
     public static SafetyEvent now(@NonNull Type type, @NonNull Source source) {
         return now(type, source, null, null);
+    }
+
+    /** 울음 감지 (방향·신뢰도는 모르면 null) */
+    public static SafetyEvent cry(@NonNull Source source, @Nullable Float directionDeg, @Nullable Float confidence) {
+        return new SafetyEvent(Type.CRY_DETECTED, source, System.currentTimeMillis(), null, confidence, directionDeg);
+    }
+
+    /** 각도를 -180 초과 ~ 180 이하로 (예: 270 → -90, -200 → 160) */
+    public static float normalizeDegrees(float deg) {
+        if (Float.isNaN(deg) || Float.isInfinite(deg)) return 0f;
+        float d = deg % 360f;
+        if (d > 180f) d -= 360f;
+        if (d <= -180f) d += 360f;
+        return d;
     }
 
     /** "11:52:03" */
@@ -57,6 +82,7 @@ public final class SafetyEvent {
         sb.append(timeText()).append(' ').append(type).append(" src=").append(source);
         if (location != null) sb.append(" loc=").append(location);
         if (confidence != null) sb.append(String.format(Locale.US, " conf=%.2f", confidence));
+        if (directionDeg != null) sb.append(String.format(Locale.US, " dir=%.0f", directionDeg));
         return sb.toString();
     }
 }

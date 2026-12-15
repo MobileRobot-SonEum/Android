@@ -78,13 +78,20 @@ public final class DevPanel implements DefaultLifecycleObserver {
         }
     };
 
+    private static final float[] CRY_DIRECTIONS = {90f, -90f, 180f, 0f};
+    private static int cryIndex;
+
     private DevPanel(AppCompatActivity activity, View root) {
         robot = DaycareApp.robot(activity);
         logText = root.findViewById(R.id.dev_log_text);
         logScroll = root.findViewById(R.id.dev_log_scroll);
 
         // 응급 이벤트 (샘플 장소·신뢰도)
-        click(root, R.id.dev_btn_cry, () -> post(SafetyEvent.now(Type.CRY_DETECTED, Source.DEV_PANEL, null, 0.80f)));
+        // 울음: 누를 때마다 방향을 바꿔 보냄 (왼쪽 90° → 오른쪽 90° → 뒤 → 앞)
+        click(root, R.id.dev_btn_cry, () -> {
+            float dir = CRY_DIRECTIONS[cryIndex++ % CRY_DIRECTIONS.length];
+            post(SafetyEvent.cry(Source.DEV_PANEL, dir, 0.80f));
+        });
         click(root, R.id.dev_btn_emergency, () -> post(SafetyEvent.now(Type.EMERGENCY_BUTTON, Source.DEV_PANEL)));
         click(root, R.id.dev_btn_fall, () -> post(SafetyEvent.now(Type.FALL_DETECTED, Source.DEV_PANEL, "블록 코너", 0.87f)));
         click(root, R.id.dev_btn_dismiss, () -> post(SafetyEvent.now(Type.DISMISS_VOICE, Source.DEV_PANEL)));
@@ -124,7 +131,7 @@ public final class DevPanel implements DefaultLifecycleObserver {
     }
 
     private static void post(SafetyEvent e) {
-        DevLog.add(TAG, "버튼 → " + e.type);
+        DevLog.add(TAG, "버튼 → " + e.type + (e.directionDeg != null ? " 방향 " + Math.round(e.directionDeg) + "°" : ""));
         SafetyEventBus.get().post(e);
     }
 

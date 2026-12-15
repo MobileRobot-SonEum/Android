@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 울음 대응 화면: 진행 단계(큰 글씨) + 근거 + 선생님 확인 버튼(길게 누르기). 뒤로 버튼 없음 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cry_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cry_searching_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="48dp">
+
+    <TextView
+        android:id="@+id/cry_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/cry_badge"
+        android:textColor="@color/white"
+        android:textSize="26sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/cry_message"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:textSize="52sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/cry_detail"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:textSize="22sp" />
+
+    <TextView
+        android:id="@+id/cry_meta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:alpha="0.85"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/cry_resolve"
+        android:layout_width="520dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="40dp"
+        android:background="@drawable/bg_panel"
+        android:gravity="center"
+        android:paddingTop="22dp"
+        android:paddingBottom="22dp"
+        android:text="@string/cry_resolve_hint"
+        android:textColor="@color/status_bad"
+        android:textSize="26sp"
+        android:textStyle="bold" />
+</LinearLayout>

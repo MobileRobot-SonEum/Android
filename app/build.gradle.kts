@@ -36,6 +36,10 @@ android {
         // temi 화면의 '선생님 AI'(AI 모드): temi_teacher 역할 키와 화면 잠금 PIN
         buildConfigField("String", "AGENT_TEACHER_API_KEY", localString("agent.teacherApiKey"))
         buildConfigField("String", "TEACHER_PIN", localString("ai.teacherPin"))
+        // 울음 대응(응급): 노트북 서버 2곳(ws://, 같은 와이파이)과 서버 사건 기록용 rule_engine 키
+        buildConfigField("String", "CRY_SERVER_URL", localString("cry.serverUrl"))
+        buildConfigField("String", "VISION_STREAM_URL", localString("vision.streamUrl"))
+        buildConfigField("String", "AGENT_RULE_ENGINE_API_KEY", localString("agent.ruleEngineApiKey"))
 
         // temi(RK3288)는 32비트 ARM만 지원
         ndk {

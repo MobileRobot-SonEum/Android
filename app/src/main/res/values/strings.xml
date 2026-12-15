@@ -27,7 +27,6 @@
     <string name="meal_children_value">%d명</string>
     <string name="meal_progress">%1$d / %2$d명 받았어요</string>
     <string name="meal_finished_big">모두 받았어요! 🎉</string>
-    <string name="feature_call">학부모 영상통화</string>
 
     <!-- 배식 방식 선택 · 식탁 순회 -->
     <string name="serving_menu_title">배식</string>
