@@ -39,7 +39,7 @@
   - 입력은 음성 중심: 큰 마이크 버튼(`VoiceInput`), 키보드는 '키보드로 입력' 뒤에. 선생님 AI는 인식 문장 2초 뒤 자동 전송(취소·다시 말하기, 되묻기 중이면 temi가 질문을 읽고 들음, 추천 지시도 같은 방식). 친구 테미는 인식 즉시 전송, 무음·실패면 "다시 말해 줄래?" 1회. 로봇 작업이 끝나면 답변 아래 "✓ 놀이방 도착"(`TeacherSteps.resultLine`, /robot/jobs 결과).
   - 멈춤 이후 명령 차단은 서버 정지 번호(stop epoch)로 처리됨(응답 `stopped=true`).
 - 응급 대응은 메인화면 버튼이 아니라 `EmergencyMonitor`에서 항상 켜져 있다. 감지 이벤트는 어느 화면에서든 `SafetyEventBus`로 보낸다.
-- **울음 대응(2026-12-15, 함승열, temi 실기기 미확인)** — 자세한 내용은 `docs/CRY_RESPONSE.md`. 팀원 노트북(Docker, 마이크 4개)의 울음 감지·방향 → `CryAudioLink`(`cry.serverUrl`이 ws://면 팀원 서버 WebSocket(172.20.10.2:8080, 경로·형식 팀원 확인 필요), http://면 분석기 `GET /api/cry` 1초 폴링, `kinder.cry.v2`, 판단은 `CrySignal`: `turn_by` 사용, conf<0.35·경고면 방향 없이) → `SafetyEvent.cry(방향)` → `CryResponseSession`: 방향 회전 → 카메라를 노트북 MediaPipe(`LandmarkStream` → `stream_server.py`)로 보내 `CryingCues`로 우는 모습 확인·가운데 맞추기 → `approachPerson` → 안부(말만, 아이 대답은 듣지 않음 — 클라우드 ASR) → 알람음·빨간 화면(`CryAlertActivity`) → 선생님 2초 길게 눌러 확인. 감지 후 45초 안에 무조건 알람, 해제 후 30초 새 울음 무시. 서버 `/events`에 `type: "cry"` 기록(rule_engine 키). 분석기 쪽 자동 회전(`doa_auto_turn`)은 꺼야 함(회전은 앱이 함). 명세: `TemiProject/소리_API_명세.md`.
+- **울음 대응(2026-12-15, 함승열, temi 실기기 미확인)** — 자세한 내용은 `docs/CRY_RESPONSE.md`. 팀원 SoundSense(`TemiProject/SoundSense`, 마이크 4개+ESP32, 공유기 192.168.1.x) → `CryAudioLink`(`ws://<팀원 노트북>:8081/ws/cry`, `kinder.cry.v2`, 판단은 `CrySignal`: 소리 끊김이면 무시, 보정됨·경고 없음·conf≥0.5일 때만 `turnBy(-theta)`, 아니면 방향 없이) → `SafetyEvent.cry(방향)` → `CryResponseSession`: 방향 회전 → 카메라를 노트북 MediaPipe(`LandmarkStream` → `stream_server.py`)로 보내 `CryingCues`로 우는 모습 확인·가운데 맞추기 → `approachPerson` → 안부(말만, 아이 대답은 듣지 않음 — 클라우드 ASR) → 알람음·빨간 화면(`CryAlertActivity`) → 선생님 2초 길게 눌러 확인. 감지 후 45초 안에 무조건 알람, 해제 후 30초 새 울음 무시. 서버 `/events`에 `type: "cry"` 기록(rule_engine 키). SoundSense는 센서일 뿐 로봇을 돌리지 않음(회전은 앱).
 - 서버 명령 채널 `ControlChannel`도 `DaycareApp`이 하나만 만들고 앱 시작 시 접속한다. Activity에서는 `DaycareApp.channel(this)`로 받아 onStart/onStop에서 `addListener`/`removeListener`만 한다.
 - **아이 발화 원문은 로그(Logcat 포함)·파일에 남기지 않는다** (디버그 빌드도 글자 수·alert_level 같은 메타데이터만). 서버 명령의 speak 문장도 로그에 남기지 않는다.
 - 서버 주소·키·장치 ID는 `local.properties`에만 둔다(커밋 안 됨). 코드·저장소에 키를 적지 않는다.
@@ -102,8 +102,8 @@ Android/                         ← git 저장소 루트 (C:\Users\hamse\TemiPr
         safety/EmergencyMonitor.java   응급 이벤트를 앱 전체에서 항상 받는 곳 (DaycareApp이 start). 울음 → CryResponseSession + 알람 화면. 비상 버튼·넘어짐은 아직 없음
         safety/CryResponseSession.java 울음 대응 상태 머신 (회전→카메라 확인→다가가기→안부→알람→확인, Android 없음 → verification/에서 테스트)
         safety/CryAlertActivity.java   울음 대응 화면 (주황/빨강 깜빡임, 선생님 2초 길게 눌러 확인, 뒤로 막음)
-        safety/CryAudioLink.java       팀원 울음 서버 WebSocket(ws://, 재연결 3→30초) 또는 분석기 GET /api/cry 1초 폴링(http://)
-        safety/CrySignal.java          kinder.cry.v2 → 새 울음·방향 판단 (event_id 중복, phase, conf·warn 거르기. verification/에서 테스트)
+        safety/CryAudioLink.java       SoundSense ws://…:8081/ws/cry 수신(재연결 3→30초) 또는 GET /api/cry 1초 폴링(http://)
+        safety/CrySignal.java          kinder.cry.v2 → 새 울음·방향 판단 (sensor·crying·phase·event_id, -theta, 경고·conf·보정 거르기. verification/에서 테스트)
         safety/AlarmSound.java         알람음 (ToneGenerator STREAM_ALARM 반복)
         vision/CryingCues.java         MediaPipe 좌표 → 우는 모습 점수(표정·손→얼굴·고개 숙임) + 프레임 안정화 (verification/에서 테스트)
         vision/LandmarkStream.java     전면 카메라(Camera1, 미리보기 없음) → 노트북 stream_server.py(vision.streamUrl) → 좌표. 끝나면 reset

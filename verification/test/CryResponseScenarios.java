@@ -174,39 +174,46 @@ public final class CryResponseScenarios {
 
     static void setF(float[] f, int i, float x, float y) { f[i * 2] = x; f[i * 2 + 1] = y; }
 
-    static CrySignal.Reading reading(String id, String phase, Float theta, Float turnBy, Float conf, String... warn) {
+    static CrySignal.Reading reading(String id, String phase, Float theta, Float conf, String... warn) {
         CrySignal.Reading r = new CrySignal.Reading();
-        r.crying = true; r.cry = true; r.eventId = id; r.phase = phase;
-        r.theta = theta; r.turnBy = turnBy; r.conf = conf; r.cryScore = 0.86f;
+        r.crying = true; r.audioAgeSec = 0.1f; r.calibrated = true;
+        r.hasCry = true; r.eventId = id; r.phase = phase;
+        r.theta = theta; r.conf = conf; r.score = 0.86f;
         r.warn = Arrays.asList(warn);
         return r;
     }
 
-    /** 팀원 명세 kinder.cry.v2: theta 오른쪽+, turn_by = -theta (temi turnBy, 왼쪽+) */
+    /** SoundSense kinder.cry.v2 (저장소 명세): theta 오른쪽+, temi는 -theta로 돈다 */
     static void signal() {
         CrySignal sig = new CrySignal();
-        CrySignal.Decision d = sig.accept(reading("cry_1", "final", 39.8f, -39.8f, 0.72f));
-        ok(d != null && d.directionDeg == -39.8f && d.noTurnReason == null, "turn_by used as-is (sound on the right → turn right)");
-        eq(d.confidence, 0.86f, "cry_score as confidence");
-        ok(sig.accept(reading("cry_1", "track", 10f, -10f, 0.9f)) == null, "same event_id once");
-        d = sig.accept(reading("cry_2", "track", -90f, null, 0.8f));
-        ok(d != null && d.directionDeg == 90f, "first seen as track (missed final), no turn_by → -theta");
-        ok(sig.accept(reading("cry_3", "end", 0f, 0f, 0.9f)) == null, "end is not a new cry");
-        CrySignal.Reading notCrying = reading("cry_4", "final", 0f, 0f, 0.9f);
-        notCrying.crying = false;
-        ok(sig.accept(notCrying) == null, "already ended (crying=false) → ignore");
-        CrySignal.Reading noCry = reading("cry_5", "final", 0f, 0f, 0.9f);
-        noCry.cry = false;
-        ok(sig.accept(noCry) == null, "cry=false → ignore");
-        d = sig.accept(reading("cry_6", "final", 30f, -30f, 0.2f));
-        ok(d != null && d.directionDeg == null && d.noTurnReason.contains("신뢰도"), "low conf → cry accepted, no turn");
-        d = sig.accept(reading("cry_7", "final", 170f, -170f, 0.9f, "no_calib"));
-        ok(d != null && d.directionDeg == null, "no_calib → do not trust direction");
-        d = sig.accept(reading("cry_8", "final", 30f, -30f, 0.9f, "wide_peak"));
-        ok(d != null && d.directionDeg == null, "wide_peak → no turn");
-        d = sig.accept(reading("cry_9", "final", null, null, null));
-        ok(d != null && d.directionDeg == null, "nulls → no turn");
-        System.out.println("PASS: kinder.cry.v2 signal (turn_by sign, dedupe, phase, conf/warn gating)");
+        CrySignal.Decision d = sig.accept(reading("cry_1", "final", 39.8f, 0.72f));
+        ok(d != null && d.directionDeg == -39.8f && d.noTurnReason == null, "sound on the right (+39.8) → turnBy -39.8");
+        eq(d.confidence, 0.86f, "score as confidence");
+        ok(sig.accept(reading("cry_1", "end", 39.8f, 0.72f)) == null, "same event_id once / end ignored");
+        ok(sig.accept(reading("cry_2", "end", 0f, 0.9f)) == null, "end is not a new cry");
+        CrySignal.Reading past = reading("cry_3", "final", 0f, 0.9f);
+        past.crying = false;
+        ok(sig.accept(past) == null, "crying=false → cry is a past record");
+        CrySignal.Reading deaf = reading("cry_4", "final", 0f, 0.9f);
+        deaf.audioAgeSec = 5f;
+        ok(sig.accept(deaf) == null, "no audio for >2s → trust nothing");
+        deaf = reading("cry_5", "final", 0f, 0.9f);
+        deaf.audioAgeSec = null;
+        ok(sig.accept(deaf) == null, "audio age unknown → ignore");
+        CrySignal.Reading none = reading(null, null, null, null);
+        none.hasCry = false;
+        ok(sig.accept(none) == null, "cry null (never cried)");
+        d = sig.accept(reading("cry_6", "final", 30f, 0.4f));
+        ok(d != null && d.directionDeg == null && d.noTurnReason.contains("신뢰도"), "conf < 0.5 → cry but no turn");
+        d = sig.accept(reading("cry_7", "final", 30f, 0.9f, "wide_peak"));
+        ok(d != null && d.directionDeg == null && d.noTurnReason.contains("wide_peak"), "any warning → no turn");
+        CrySignal.Reading uncal = reading("cry_8", "final", 170f, 0.9f);
+        uncal.calibrated = false;
+        d = sig.accept(uncal);
+        ok(d != null && d.directionDeg == null, "not calibrated → cry but no turn");
+        d = sig.accept(reading("cry_9", "track", -170f, 0.9f));
+        ok(d != null && d.directionDeg == 170f, "track first seen (connected mid-cry) → accept, -(-170)=170");
+        System.out.println("PASS: SoundSense v2 signal (sensor, crying, phase, dedupe, -theta, warn/conf/calib gating)");
     }
 
     static void happyPath() {
